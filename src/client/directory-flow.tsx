@@ -21,6 +21,7 @@ import {
   openView,
   type FlowView,
 } from './flow-model.ts'
+import { COMMIT_IDLE, WorkspaceCommits, type CommitView } from './create-model.ts'
 import {
   DEBOUNCE_MS,
   DIR_IDLE,
@@ -58,6 +59,11 @@ export interface HostFace {
   readonly browse?: (host: string, path?: string) => Promise<unknown>
   /** Create one directory under `path`, named `name`. */
   readonly mkdir?: (host: string, path: string, name: string) => Promise<unknown>
+  /**
+   * Create the workspace the page has picked. Optional for the same reason as the rest:
+   * a Host that cannot register workspaces gets an honest note, never a silent no-op.
+   */
+  readonly create?: (input: { host: string; root: string }) => Promise<unknown>
 }
 
 /** The page's copy, one dictionary per rendering. */
@@ -79,6 +85,10 @@ export interface FlowCopy {
   readonly newDir: string
   readonly create: string
   readonly noBrowse: string
+  readonly commit: string
+  readonly committing: string
+  readonly created: string
+  readonly noCreate: string
 }
 
 /** zh/en copy. The plugin ships both; the Host's own language decides. */
@@ -101,6 +111,10 @@ export const COPY: Readonly<Record<'zh' | 'en', FlowCopy>> = {
     newDir: '新目录名',
     create: '新建目录',
     noBrowse: '这台 Host 没有开放目录浏览。',
+    commit: '创建工作区',
+    committing: '正在创建工作区…',
+    created: '已创建工作区',
+    noCreate: '这台 Host 没有开放工作区创建。',
   },
   en: {
     title: 'Add a remote workspace',
@@ -120,6 +134,10 @@ export const COPY: Readonly<Record<'zh' | 'en', FlowCopy>> = {
     newDir: 'New folder name',
     create: 'Create folder',
     noBrowse: 'This Host does not expose directory browsing.',
+    commit: 'Create workspace',
+    committing: 'Creating the workspace…',
+    created: 'Workspace created',
+    noCreate: 'This Host does not expose workspace creation.',
   },
 }
 
@@ -134,6 +152,8 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
   const [dir, setDir] = useState<DirView>(DIR_IDLE)
   const [typed, setTyped] = useState('')
   const [newName, setNewName] = useState('')
+  const [commit, setCommit] = useState<CommitView>(COMMIT_IDLE)
+  const commits = useRef(new WorkspaceCommits())
   const generation = useRef(0)
   const dirGeneration = useRef(new Generation())
   const cache = useRef(new RemoteDirCache())
@@ -190,6 +210,8 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       setDir(DIR_IDLE)
       setTyped('')
       setNewName('')
+      commits.current.reset()
+      setCommit(COMMIT_IDLE)
       return
     }
     setView(previous => openView(true, previous))
@@ -234,6 +256,25 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       .catch((error: unknown) => setDir(dirErrorView(host, parent, messageOf(error))))
   }
 
+  const onCommit = () => {
+    if (host === null || dir.chosen === null) return
+    const started = commits.current.begin(host, dir.chosen)
+    if (started === null) return
+    setCommit(started.view)
+    const create = props.face.create
+    if (create === undefined) {
+      setCommit(commits.current.settle(started.key, { ok: false, message: copy.noCreate }).view)
+      return
+    }
+    create({ host, root: started.view.root })
+      .then((raw) => {
+        const settled = commits.current.settle(started.key, { ok: true, id: idOf(raw) })
+        setCommit(settled.view)
+        if (settled.refresh) props.onPicked(settled.view.root)
+      })
+      .catch((error: unknown) => setCommit(commits.current.settle(started.key, { ok: false, message: messageOf(error) }).view))
+  }
+
   return createElement(
     'div',
     {
@@ -245,6 +286,7 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       'data-chosen-host': view.chosen ?? '',
       'data-dir-phase': dir.phase,
       'data-dir-path': dir.path,
+      'data-commit-phase': commit.phase,
     },
     createElement('h2', { key: 'title' }, copy.title),
     createElement('p', { key: 'hint' }, copy.hint),
@@ -336,6 +378,19 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
         { key: 'chosenDir', 'data-role': 'chosen-dir' },
         `${copy.chosenDir}: ${dir.chosen}`,
       ),
+      dir.chosen !== null && createElement(
+        'button',
+        {
+          key: 'commit',
+          type: 'button',
+          'data-role': 'commit',
+          disabled: commit.phase === 'sending',
+          onClick: onCommit,
+        },
+        commit.phase === 'sending' ? copy.committing : copy.commit,
+      ),
+      commit.phase === 'created' && createElement('p', { key: 'created', role: 'status', 'data-role': 'created' }, copy.created),
+      commit.phase === 'failed' && createElement('p', { key: 'commitError', role: 'alert', 'data-role': 'commit-error' }, `${copy.failed}: ${commit.message ?? ''}`),
       createElement('input', {
         key: 'newDir',
         type: 'text',
@@ -357,6 +412,15 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       createElement('button', { key: 'cancel', type: 'button', onClick: props.onCancel }, copy.cancel),
     ),
   )
+}
+
+/** The workspace id a Host reply carries, when it carries one. */
+function idOf(raw: unknown): string | undefined {
+  if (typeof raw === 'object' && raw !== null) {
+    const id = (raw as { id?: unknown }).id
+    if (typeof id === 'string' && id.length > 0) return id
+  }
+  return undefined
 }
 
 /** A thrown value as a sentence: never `[object Object]`, never an empty string. */
