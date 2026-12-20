@@ -28,6 +28,14 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
 
 要求 DSH `>=0.3.0-alpha.1 <0.4.0-0`。
 
+## 已知限制
+
+- **不提供远端 `@` 补全。** 本版宿主没有输入框补全的接缝（`chatFileMentions` 只解析闭轮正文里的
+  文件链接，不喂输入面板），本插件不 monkey-patch 一个。远端路径通过工作区页面与文件链接进入。
+- **远端终端只到位围栏，未接线。** `src/launcher-fence.ts` 已能判定某 cwd 是否可起远端 shell，并
+  恰好产出 `ssh -t -- <host>`；但宿主 terminal-controller 的 `create()` 只收「发现出来的
+  `shellPath`」，没有 argv/cwd 覆盖字段，因此在宿主给出该接缝之前无法按 binding 起终端。
+
 ## 许可
 
 MIT

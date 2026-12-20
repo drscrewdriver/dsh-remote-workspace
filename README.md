@@ -34,6 +34,17 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
 
 Requires DSH `>=0.3.0-alpha.1 <0.4.0-0`.
 
+## Known limitations
+
+- **No remote `@` completion.** The host exposes no composer completion seam this version
+  (`chatFileMentions` resolves prose links for a closing Turn, it does not feed the input
+  palette), so the plugin does not patch one in. Remote paths are reachable through the
+  workspace pages and file links instead.
+- **Remote terminal is fenced, not wired.** `src/launcher-fence.ts` already decides whether a
+  cwd may start a remote shell and yields exactly `ssh -t -- <host>`, but the host terminal
+  controller accepts only a discovered `shellPath` per request — no argv or cwd override — so
+  no binding-driven terminal can be opened until that seam exists.
+
 ## License
 
 MIT
