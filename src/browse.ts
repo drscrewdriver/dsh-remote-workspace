@@ -15,6 +15,8 @@
  *      after the caller cancelled is discarded instead of being written.
  */
 
+import { gateFailure, openGate } from './remote-gate.ts'
+
 /** The `remoteWorkspace/*` codes browse can answer with. */
 export type BrowseErrorCode =
   | 'unknown-host'
@@ -90,6 +92,11 @@ export interface BrowseCache {
 export interface BrowseOptions {
   /** Short-lived successful-listing cache; failures never enter it. */
   readonly cache?: BrowseCache
+  /**
+   * Local patience. When set, the wait ends either on the caller's cancel or on
+   * this deadline, and the two are reported differently (task_48).
+   */
+  readonly timeoutMs?: number
 }
 
 /** Absolute POSIX (`/x`), Windows drive (`C:\x` or `C:/x`) or UNC (`\\\\srv\\share`). */
@@ -297,6 +304,28 @@ function isAborted(signal: AbortSignal | undefined): boolean {
  * the caller is rendering a picker, so a failure is a line of text, not an exception.
  */
 export async function browse(
+  lookup: BrowseLookup,
+  request: BrowseRequest,
+  options: BrowseOptions = {},
+): Promise<BrowseResult> {
+  const timeoutMs = options.timeoutMs
+  if (timeoutMs === undefined) return browseCore(lookup, request, options)
+  // A cancelled caller is answered before the host is asked anything at all.
+  if (request.signal?.aborted === true) return browseCore(lookup, request, options)
+  const gate = openGate({ signal: request.signal, timeoutMs })
+  try {
+    const result = await browseCore(lookup, { ...request, signal: gate.signal }, options)
+    if (result.ok === false && result.code === 'cancelled') {
+      const failure = gateFailure(gate.end(), 'browse', timeoutMs)
+      return { ...result, code: failure.code, message: failure.message }
+    }
+    return result
+  } finally {
+    gate.dispose()
+  }
+}
+
+async function browseCore(
   lookup: BrowseLookup,
   request: BrowseRequest,
   options: BrowseOptions = {},

@@ -5,7 +5,7 @@
 # @bdd-anchor: RawFileView
 # @bdd-anchor: FilesAdapter
 # @bdd-anchor: FileReadOk
-# @bdd-hash: 23bb3503b4f8
+# @bdd-hash: 8677e97f4324
 
 Feature: files
   作为本仓维护者

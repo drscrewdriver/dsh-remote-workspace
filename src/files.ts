@@ -10,6 +10,7 @@
  * back. A mismatch is `conflict`, never a silent overwrite.
  */
 import { createRootPolicy, resolveUnderRoot, type RootPolicy } from './path-policy.ts'
+import { gateFailure, openGate } from './remote-gate.ts'
 
 export type FilesCode =
   | 'unknown-host'
@@ -88,6 +89,8 @@ export interface ReadRequest {
   readonly root: string
   readonly path: string
   readonly signal?: AbortSignal
+  /** Local patience; a timeout is reported as a local wait ending, never a kill. */
+  readonly timeoutMs?: number
   readonly maxBytes?: number
   /** Reuse the binding's policy (one `realpath`) across several calls. */
   readonly policy?: RootPolicy
@@ -104,6 +107,8 @@ export interface WriteRequest {
   readonly eol?: 'lf' | 'crlf'
   readonly bom?: boolean
   readonly signal?: AbortSignal
+  /** Local patience; a timeout is reported as a local wait ending, never a kill. */
+  readonly timeoutMs?: number
   readonly policy?: RootPolicy
 }
 
@@ -203,6 +208,24 @@ export function encodeForWrite(text: string, eol: 'lf' | 'crlf' | undefined, bom
  * Nothing here writes, and nothing retries: one slow host stays one slow host.
  */
 export async function readFile(adapter: FilesAdapter, request: ReadRequest): Promise<FileReadResult> {
+  const timeoutMs = request.timeoutMs
+  if (timeoutMs === undefined) return readFileCore(adapter, request)
+  // A cancelled caller is answered before the host is asked anything at all.
+  if (request.signal?.aborted === true) return readFileCore(adapter, request)
+  const gate = openGate({ signal: request.signal, timeoutMs })
+  try {
+    const result = await readFileCore(adapter, { ...request, signal: gate.signal })
+    if (result.ok === false && result.code === 'cancelled') {
+      const failure = gateFailure(gate.end(), 'read', timeoutMs)
+      return { ...result, code: failure.code, message: failure.message }
+    }
+    return result
+  } finally {
+    gate.dispose()
+  }
+}
+
+async function readFileCore(adapter: FilesAdapter, request: ReadRequest): Promise<FileReadResult> {
   const host = request.host
   if (typeof host !== 'string' || host.trim() === '') {
     return fail(String(host), 'unknown-host', 'a host name is required')
@@ -273,6 +296,24 @@ export async function readFile(adapter: FilesAdapter, request: ReadRequest): Pro
  * torn file, and nothing here overwrites without a matching version.
  */
 export async function writeFile(adapter: FilesAdapter, request: WriteRequest): Promise<FileWriteResult> {
+  const timeoutMs = request.timeoutMs
+  if (timeoutMs === undefined) return writeFileCore(adapter, request)
+  // A cancelled caller is answered before the host is asked anything at all.
+  if (request.signal?.aborted === true) return writeFileCore(adapter, request)
+  const gate = openGate({ signal: request.signal, timeoutMs })
+  try {
+    const result = await writeFileCore(adapter, { ...request, signal: gate.signal })
+    if (result.ok === false && result.code === 'cancelled') {
+      const failure = gateFailure(gate.end(), 'save', timeoutMs)
+      return { ...result, code: failure.code, message: failure.message }
+    }
+    return result
+  } finally {
+    gate.dispose()
+  }
+}
+
+async function writeFileCore(adapter: FilesAdapter, request: WriteRequest): Promise<FileWriteResult> {
   const host = request.host
   if (typeof host !== 'string' || host.trim() === '') {
     return fail(String(host), 'unknown-host', 'a host name is required')

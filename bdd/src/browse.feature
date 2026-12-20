@@ -5,7 +5,7 @@
 # @bdd-anchor: BrowseFail
 # @bdd-anchor: BrowseResult
 # @bdd-anchor: RawEntry
-# @bdd-hash: dfbca3c4291e
+# @bdd-hash: f21df3f4dcbd
 
 Feature: browse
   作为本仓维护者
