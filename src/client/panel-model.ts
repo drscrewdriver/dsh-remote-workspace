@@ -54,3 +54,66 @@ export function sectionOf(sessionId: unknown, rows: unknown, label?: unknown): P
   }
   return null
 }
+/** One entry the section lists: a name the host gave, and what it is. */
+export interface PanelEntry {
+  readonly name: string
+  readonly kind: 'directory' | 'file' | 'link'
+}
+
+/** How many entries one section lists, so a huge directory cannot flood the panel. */
+export const ENTRY_CAP = 200
+
+function nameOf(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const name = raw.trim()
+  if (name === '' || name === '.' || name === '..') return null
+  // A host that hands back a path (or a separator inside a name) is not naming one entry.
+  if (/[\u0000-\u001f/\\]/.test(name)) return null
+  return name
+}
+
+function kindOf(raw: { isDir?: unknown; isSymlink?: unknown }): PanelEntry['kind'] {
+  if (raw.isSymlink === true) return 'link'
+  return raw.isDir === true ? 'directory' : 'file'
+}
+
+/**
+ * The entries one `browse` answer lists, or null when it listed none.
+ *
+ * Null is "the section shows no rows and its own sentence", never an empty list that
+ * would read as an empty directory. Directories sort first, then names case-insensitively,
+ * so the panel's order does not depend on the host's.
+ * @param value - the bridge's answer, either the envelope or its `value`.
+ * @param cap - the most rows to list; defaults to {@link ENTRY_CAP}.
+ * @returns the entries, or null when the answer was a refusal or garbage.
+ */
+export function entriesOf(value: unknown, cap: number = ENTRY_CAP): readonly PanelEntry[] | null {
+  if (value === null || typeof value !== 'object') return null
+  const answer = value as { ok?: unknown; entries?: unknown }
+  if (answer.ok === false) return null
+  const listed = answer.entries
+  if (!Array.isArray(listed)) return null
+  const limit = Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : ENTRY_CAP
+  const rows: PanelEntry[] = []
+  for (const raw of listed) {
+    if (raw === null || typeof raw !== 'object') continue
+    const name = nameOf((raw as { name?: unknown }).name)
+    if (name === null) continue
+    rows.push({ name, kind: kindOf(raw as { isDir?: unknown; isSymlink?: unknown }) })
+  }
+  rows.sort((a, b) => {
+    if (a.kind === b.kind) return a.name.localeCompare(b.name)
+    return a.kind === 'directory' ? -1 : b.kind === 'directory' ? 1 : 0
+  })
+  return rows.slice(0, limit)
+}
+
+/**
+ * The rows the section draws for a listing: the name, and what it is.
+ * @param entries - what {@link entriesOf} kept.
+ * @returns one row per entry; an absent list is no rows at all.
+ */
+export function entryRowsOf(entries: readonly PanelEntry[] | null): readonly { readonly title: string; readonly detail: string }[] {
+  if (entries === null || !Array.isArray(entries)) return []
+  return entries.map((entry) => ({ title: entry.name, detail: entry.kind }))
+}

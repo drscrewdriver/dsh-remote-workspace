@@ -3,7 +3,9 @@
 # @bdd-anchor: PanelSection
 # @bdd-anchor: DEFAULT_LABEL
 # @bdd-anchor: sectionOf
-# @bdd-hash: 03030710b60f
+# @bdd-anchor: PanelEntry
+# @bdd-anchor: ENTRY_CAP
+# @bdd-hash: e3f8665122bf
 
 Feature: client/panel-model
   作为本仓维护者
@@ -12,7 +14,7 @@ Feature: client/panel-model
 
   Scenario: 【现状】client/panel-model 的导出面与锚点一致
     Given 源码文件 "src/client/panel-model.ts" 存在于当前工作树
-    And 其导出面包含 `PanelRow`、`PanelSection`、`DEFAULT_LABEL`、`sectionOf`
+    And 其导出面包含 `PanelRow`、`PanelSection`、`DEFAULT_LABEL`、`sectionOf`、`PanelEntry`、`ENTRY_CAP`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/client/panel-model.feature 的锚点与源码导出一一对应
 

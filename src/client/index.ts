@@ -86,7 +86,7 @@ export function apply(ctx: ClientContext): void {
         order: 60,
         label: DEFAULT_LABEL,
         priority: -100,
-        inject: () => ({ bindings: face.bindings }),
+        inject: () => ({ bindings: face.bindings, browse: face.browse }),
       },
       RemoteWorkspaceSection,
     )

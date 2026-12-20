@@ -33,3 +33,26 @@ test('the section rides the same injected chain, so disposing empties it too', (
   const planAt = src.indexOf('for (const cell of plan)')
   assert.equal(planAt >= 0 && sectionAt > planAt, true, 'the section register must sit inside the plan chain')
 })
+test('the section lists the remote root through the model, and offers one refresh', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /entriesOf\(/);
+  assert.match(src, /entryRowsOf\(/);
+  assert.match(src, /onClick: \(\) => setTick\(\(n: number\) => n \+ 1\)/);
+  assert.match(src, /props\.browse|const list = props\.browse/);
+})
+
+test('a listing that lands after a newer refresh is dropped, not painted', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /const token = gen\.next\(\)/)
+  assert.match(src, /if \(gen\.current\(token\)\) setEntries\(entriesOf\(value\)\)/)
+})
+
+test('no listing is asked for before a claim names a host and a root', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /host === '' \|\| root === ''/)
+})
+
+test('apply() binds the listing alongside the claim, both from the Host face', () => {
+  const src = read(ENTRY, '')
+  assert.match(src, /inject: \(\) => \(\{ bindings: face\.bindings, browse: face\.browse \}\)/)
+})
