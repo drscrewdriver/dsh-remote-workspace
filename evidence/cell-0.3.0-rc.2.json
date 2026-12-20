@@ -1,0 +1,40 @@
+{
+  "cell": "0.3.0-rc.2",
+  "family": "modern",
+  "channel": "farm web",
+  "collectedAt": "2026-12-20T23:01:07.482Z",
+  "commit": "cae023a",
+  "tarball": "drscrewdriver-dsh-remote-workspace-0.1.0-alpha.0.r2.tgz",
+  "steps": {
+    "doctor": {
+      "ok": true,
+      "detail": "the plugin's route answers over the Host's own bridge after the token cookie gate (GET /?token= -> 303 -> POST /api/remote-workspace {op:'listHosts'} -> 200 envelope)"
+    },
+    "create": {
+      "ok": true,
+      "detail": "create {host:'wslremote', root:'/home/joshua'} -> {id:'ws-1a01bc6a-447b-4e13-9f2d-7afb17e901a6', created:true}; the real workspaceRegistry.create(path, title?) accepted the placeholder"
+    },
+    "bind": {
+      "ok": false,
+      "detail": "not run: read/write locate a binding by sessionId, and this cell has no session yet"
+    },
+    "read": {
+      "ok": false,
+      "detail": "not run: needs a session in this cell (same reason as bind)"
+    },
+    "write": {
+      "ok": false,
+      "detail": "not run: needs a session in this cell (same reason as bind)"
+    }
+  },
+  "idempotent": {
+    "ok": true,
+    "detail": "second create of the same host+root returned the same id with created:false"
+  },
+  "defectFound": {
+    "what": "the plugin called workspaceRegistry.create with an options bag",
+    "hostSaid": "The \"path\" argument must be of type string. Received an instance of Object",
+    "fixedIn": "cae023a",
+    "whyUnitTestsMissed": "every fake registry accepted an options bag, so the wrong call shape was green"
+  }
+}
