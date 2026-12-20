@@ -1,7 +1,7 @@
 # @bdd-source: src/client/panel-section.tsx
 # @bdd-anchor: PanelSectionProps
 # @bdd-anchor: RemoteWorkspaceSection
-# @bdd-hash: 6778f290533c
+# @bdd-hash: 11679e708aaa
 
 Feature: client/panel-section
   作为本仓维护者

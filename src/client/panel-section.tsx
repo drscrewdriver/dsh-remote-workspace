@@ -36,6 +36,8 @@ export interface PanelSectionProps {
   readonly sessionId?: unknown
   readonly label?: unknown
   readonly bindings?: (sessionId?: string) => Promise<unknown>
+  /** What the page learned about bindings: the router's table grows from these rows. */
+  readonly note?: (rows: unknown) => void
   /** List the workspace's remote root; absent leaves the section a claim and no listing. */
   readonly browse?: (host: string, path?: string) => Promise<unknown>
   /** Read one file of that workspace; absent leaves the section a listing and no editor. */
@@ -94,6 +96,7 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
   const [gen] = useState(() => new Generation())
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
   const ask = props.bindings
+  const note = props.note
   const list = props.browse
   const status = props.gitStatus
   const diffRead = props.gitDiff
@@ -105,6 +108,8 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
     void (async () => {
       try {
         const value = await ask(sessionId)
+        // The router's table grows from what a mounted panel has already been told.
+        if (live) note?.(value)
         if (live) setRows(rowsOf(value))
       } catch {
         // A bridge that is missing is the same fact as no claim: draw nothing.
@@ -114,7 +119,7 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
     return () => {
       live = false
     }
-  }, [sessionId, ask])
+  }, [sessionId, ask, note])
   const section: PanelSection | null = sectionOf(sessionId, rows, props.label ?? DEFAULT_LABEL)
   const claimRow = section === null ? undefined : section.rows[0]
   const host = claimRow === undefined ? '' : claimRow.detail

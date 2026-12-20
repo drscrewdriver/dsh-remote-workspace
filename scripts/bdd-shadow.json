@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 37,
-    "mirrors": 37,
-    "anchors": 211
+    "files": 39,
+    "mirrors": 39,
+    "anchors": 219
   },
   "mirrors": [
     {
@@ -45,6 +45,14 @@
     {
       "src": "src/client/explorer-model.ts",
       "mirror": "bdd/src/client/explorer-model.feature"
+    },
+    {
+      "src": "src/client/file-tab-model.ts",
+      "mirror": "bdd/src/client/file-tab-model.feature"
+    },
+    {
+      "src": "src/client/file-tab.tsx",
+      "mirror": "bdd/src/client/file-tab.feature"
     },
     {
       "src": "src/client/flow-model.ts",

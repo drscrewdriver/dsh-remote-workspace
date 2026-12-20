@@ -24,6 +24,8 @@ import { COPY, RemoteWorkspaceDirectoryFlow, type FlowCopy, type HostFace } from
 import { FLOW_PRIORITY, FLOW_SLOTS, SLOT_ID, registrationPlan } from './flow-model.ts'
 import { DEFAULT_LABEL } from './panel-model.ts'
 import { RemoteWorkspaceSection } from './panel-section.tsx'
+import { BindingCache, FILE_TAB_ID, fileTabDefinition, type BindingsOf } from './file-tab-model.ts'
+import { RemoteFileTab } from './file-tab.tsx'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
@@ -42,6 +44,8 @@ interface ClientContext {
 /** Registration options a list slot reads besides the name: its id, label and order. */
 interface SectionOptions {
   readonly name: string
+  /** Keyed seats dispatch on this; list slots name their id instead. */
+  readonly key?: string
   readonly id?: string
   readonly order?: number
   readonly label?: string
@@ -52,6 +56,11 @@ interface SectionOptions {
 interface SlotsService {
   inject: (name: string, factory: () => unknown) => unknown
   register: (options: SectionOptions, component: unknown) => unknown
+}
+
+/** The host's tab-type registry, reached through the optional `sidebarRightTabs` service. */
+interface TabRegistryLike {
+  register?: (definition: unknown) => unknown
 }
 
 /** The namespace the Host half mounts; its absence is a fact the page reports. */
@@ -65,6 +74,13 @@ export function apply(ctx: ClientContext): void {
   const slots = ctx.slots
   if (slots === undefined) return
   const face = hostFace(ctx)
+  // Routing asks one SYNCHRONOUS question per click and the Host answers binding rows
+  // asynchronously, so what a mounted panel or an opened tab has already been told is the
+  // table a click consults. An empty table claims nothing, and the address then falls back
+  // to the built-in viewer -- the honest direction for a page that does not know yet.
+  const cache = new BindingCache()
+  const bindingsOf: BindingsOf = () => cache.table()
+  const note = (rows: unknown): void => { cache.note(rows) }
   const injected = (): { face: HostFace; copy: FlowCopy } => ({ face, copy: copyFor(ctx) })
   const plan = registrationPlan()
   // The injected chain is itself a disposer: yielding each `register` result keeps the
@@ -93,20 +109,43 @@ export function apply(ctx: ClientContext): void {
           write: face.write,
           gitStatus: face.gitStatus,
           gitDiff: face.gitDiff,
+          note,
         }),
       },
       RemoteWorkspaceSection,
     )
+    // The file-link tab: a `dsh-resource://file/session/…` address whose Session this page
+    // holds a binding for opens HERE, reading the far side, instead of in the built-in
+    // viewer that would resolve it against a local placeholder.
+    yield slots.register(
+      {
+        name: 'sidebar.right.pane.tab',
+        key: FILE_TAB_ID,
+        inject: () => ({ address: undefined, bindings: face.bindings, read: face.read, note }),
+      },
+      RemoteFileTab,
+    )
   }))
+  // The tab TYPE registers on the host's own registry (a soft dependency: a client without
+  // one still gets the flow and the panel, just no file tab).
+  const installType = (): (() => void) => {
+    const registry = ctx.get?.('sidebarRightTabs') as TabRegistryLike | undefined
+    if (registry === undefined || typeof registry.register !== 'function') return () => {}
+    const dispose = registry.register(fileTabDefinition(bindingsOf))
+    return typeof dispose === 'function' ? (dispose as () => void) : () => {}
+  }
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => {
       const dispose = install()
+      const disposeType = installType()
       return () => {
         if (typeof dispose === 'function') (dispose as () => void)()
+        disposeType()
       }
     }, 'remote-workspace.directory-flow')
   } else {
     install()
+    installType()
   }
 }
 
