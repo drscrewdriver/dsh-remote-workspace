@@ -5,7 +5,7 @@
 # @bdd-anchor: WorkspacesOptions
 # @bdd-anchor: CreateInput
 # @bdd-anchor: CreateOutcome
-# @bdd-hash: 8cc887607e75
+# @bdd-hash: a2cb89a69928
 
 Feature: workspaces
   作为本仓维护者

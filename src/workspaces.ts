@@ -38,7 +38,7 @@ export class WorkspaceError extends Error {
 
 /** The one registry method this module calls; a host without it still lists workspaces. */
 export interface WorkspaceRegistryLike {
-  readonly create?: (input: { root: string; title?: string }) => unknown
+  readonly create?: (path: string, title?: string) => unknown
 }
 
 export interface WorkspacesOptions {
@@ -167,7 +167,9 @@ export class Workspaces {
     const create = this.registry?.create
     if (typeof create !== 'function') return 'missing'
     try {
-      await create.call(this.registry, { root, title: title === '' ? undefined : title })
+      // The Host declares `create(path: string, title?: string)`; an options bag draws
+      // 'The "path" argument must be of type string' from its realpathNormalize call.
+      await create.call(this.registry, root, title === '' ? undefined : title)
       return 'created'
     } catch (error) {
       await removePlaceholder(this.dshHome, id).catch(() => undefined)

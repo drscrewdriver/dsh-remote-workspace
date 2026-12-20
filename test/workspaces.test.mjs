@@ -26,10 +26,13 @@ function recorder(result) {
   return {
     calls,
     registry: {
-      create(input) {
-        calls.push(input)
+      // The real registry is `create(path: string, title?: string)`. The fake is strict the
+      // same way, so a regression to the old options-bag shape dies here, not in a farm cell.
+      create(path, title) {
+        if (typeof path !== 'string') throw new TypeError('The "path" argument must be of type string')
+        calls.push({ path, title })
         if (result instanceof Error) throw result
-        return { root: input.root }
+        return { root: path }
       },
     },
   }
@@ -57,7 +60,7 @@ test('create writes placeholder, registry entry and binding, in that order', asy
   })
   assert.ok(!Number.isNaN(Date.parse(marker.createdAt)), 'the marker carries its own creation stamp')
   assert.equal(rec.calls.length, 1)
-  assert.equal(rec.calls[0].root, outcome.binding.placeholder, 'the registry gets the placeholder, not the remote root')
+  assert.equal(rec.calls[0].path, outcome.binding.placeholder, 'the registry gets the placeholder, not the remote root')
   assert.equal((await ws.listBindings()).length, 1)
 })
 
@@ -157,4 +160,18 @@ test('an unknown id is a no-op, and bindingOf/listBindings answer without throwi
   assert.equal(await ws.bindingOf('ws-nope'), null)
   assert.deepEqual(await ws.listBindings(), [])
   await assert.rejects(ws.bindingOf(undefined), (error) => error.code === 'workspace/invalid')
+})
+
+test('the registry call is positional, as the Host declares it', async () => {
+  const dshHome = await home()
+  const rec = recorder()
+  const ws = service(dshHome, { registry: rec.registry })
+  const outcome = await ws.create({ host: 'build-box', root: '/data/proj', title: '' })
+  assert.equal(outcome.registry, 'created')
+  assert.equal(typeof rec.calls[0].path, 'string', 'the Host receives a path string, never an options bag')
+  assert.equal(rec.calls[0].path, outcome.binding.placeholder)
+  assert.equal(rec.calls[0].title, undefined, 'an empty title is omitted, not sent as a blank string')
+  // The options-bag shape is exactly what the real Host rejects in realpathNormalize; the strict
+  // fake throws the same TypeError, so this assertion pins the reason, not just the symptom.
+  assert.throws(() => rec.registry.create({ root: '/data/proj' }), /path/, 'the fake refuses the object shape the Host refuses')
 })

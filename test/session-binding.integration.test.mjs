@@ -22,7 +22,15 @@ import { createAdmission, preStepReply } from '../src/session-admission.ts'
 async function withHome(run) {
   const home = await mkdtemp(join(tmpdir(), 'rw-int-'))
   try {
-    const registry = { created: [], create(input) { this.created.push(input.root) } }
+    // The Host's registry is `create(path: string, title?: string)`; the fake mirrors it so the
+    // chain dies here if the call ever regresses to an options bag (the real Host rejects that).
+    const registry = {
+      created: [],
+      create(path) {
+        if (typeof path !== 'string') throw new TypeError('The "path" argument must be of type string')
+        this.created.push(path)
+      },
+    }
     const store = new BindingStore({ dshHome: home })
     const workspaces = createWorkspaces({ dshHome: home, store, registry })
     return await run({ home, registry, store, workspaces })
