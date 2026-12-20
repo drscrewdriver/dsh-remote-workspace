@@ -1,0 +1,14 @@
+# dsh-remote-workspace bundle patch
+#
+# A pure ADDITION: one insert row whose id no shipped entry uses. No shipped
+# row is disabled, renamed or reconfigured, so this patch composes with any
+# other plugin's patch. The row is the host-side entry point; the visible
+# surface (directory flow slots + explorer tab) comes from `lib/client.js`.
+#
+# The row `name` must equal the package name: the host keys manifest rows by
+# the package name, and a mismatched specifier classifies the client half as
+# "not a client row".
+
+- insert:
+    - id: drscrewdriver-remote-workspace
+      name: '@drscrewdriver/dsh-remote-workspace'
