@@ -44,7 +44,7 @@ test('tokenOf reads the one token a boot prints, and nothing when it printed non
   assert.equal(tokenOf('started, no url yet'), '')
 })
 
-test('a cell that answers proves doctor and create, and NAMES the session wall for the rest', async () => {
+test('a cell that answers proves doctor and create, and names why the file steps stopped', async () => {
   const cell = fakeCell()
   const runner = createRunner({ fetch: cell.fetch, farm: farmDir(), host: 'wslremote' })
   const steps = await runner.run({ version: '0.3.0-rc.2' })
@@ -52,11 +52,91 @@ test('a cell that answers proves doctor and create, and NAMES the session wall f
   assert.equal(by.doctor.ok, true)
   assert.equal(by.create.ok, true)
   assert.match(by.create.detail, /created:false/)
-  for (const name of ['bind', 'read', 'write']) {
-    assert.equal(by[name].ok, false, `${name} must not be claimed without a session`)
-    assert.equal(by[name].detail, SESSION_WALL)
-  }
+  // No bindings document in this fake cell: the bind step says exactly that, and the file steps
+  // refuse to run behind it rather than inventing a workspace.
+  assert.equal(by.bind.ok, false)
+  assert.match(by.bind.detail, /names no workspace at wslremote:\/tmp\/rw-matrix-0.3.0-rc.2/)
+  assert.equal(by.read.ok, false)
+  assert.equal(by.read.detail, 'no binding to read through')
+  assert.equal(by.write.ok, false)
+  assert.match(by.write.detail, /never produced a version/)
   assert.deepEqual(steps.map((step) => step.name), ['doctor', 'create', 'bind', 'read', 'write'])
+})
+
+/** A cell whose bindings document names the workspace, plus the fakes the file steps need. */
+function boundCell() {
+  const root = mkdtempSync(join(tmpdir(), 'bind-'))
+  mkdirSync(join(root, 'root'), { recursive: true })
+  writeFileSync(join(root, 'root', '.dsh-remote-workspace.json'), '{}')
+  return {
+    store: () => ({ list: async () => [{ id: 'ws-1', host: 'wslremote', root: '/tmp/rw-matrix-0.3.0-rc.2', title: '', placeholder: join(root, 'root'), createdAt: 'now' }] }),
+    root,
+  }
+}
+
+test('bind/read/write run against the cell own binding document, and a save is confirmed by the far side', async () => {
+  const cell = fakeCell()
+  const bound = boundCell()
+  const probe = 'only-the-far-side-has-this-0.3.0-rc.2'
+  const written = 'written by the matrix on 0.3.0-rc.2'
+  const scripts = []
+  const runner = createRunner({
+    fetch: cell.fetch,
+    farm: farmDir(),
+    store: bound.store,
+    files: {
+      read: async (adapter, request) => ({ ok: true, text: probe, version: 'v-123', path: request.path }),
+      write: async (adapter, request) => ({ ok: true, version: 'v-124', path: request.path, bytes: request.text.length }),
+    },
+    ssh: async (request) => {
+      scripts.push(request.script)
+      return { code: 0, stdout: scripts.length === 1 ? '' : written, stderr: '', cancelled: false }
+    },
+  })
+  const steps = await runner.run({ version: '0.3.0-rc.2' })
+  const by = Object.fromEntries(steps.map((step) => [step.name, step]))
+  assert.equal(by.bind.ok, true)
+  assert.match(by.bind.detail, /workspace ws-1 at \/tmp\/rw-matrix-0\.3\.0-rc\.2, placeholder marker present/)
+  assert.equal(by.read.ok, true)
+  assert.match(by.read.detail, /through the plugin's own ssh adapter/)
+  assert.equal(by.write.ok, true)
+  assert.match(by.write.detail, /the far side now reads back the same text/)
+  assert.equal(steps.every((step) => step.ok), true)
+})
+
+test('a save the far side never saw is not a pass, even when the adapter answered ok', async () => {
+  const cell = fakeCell()
+  const bound = boundCell()
+  const runner = createRunner({
+    fetch: cell.fetch,
+    farm: farmDir(),
+    store: bound.store,
+    files: {
+      read: async () => ({ ok: true, text: 'only-the-far-side-has-this-0.3.0-rc.2', version: 'v-1' }),
+      write: async () => ({ ok: true }),
+    },
+    ssh: async () => ({ code: 0, stdout: 'something else entirely', stderr: '', cancelled: false }),
+  })
+  const steps = await runner.run({ version: '0.3.0-rc.2' })
+  const write = steps.find((step) => step.name === 'write')
+  assert.equal(write.ok, false)
+  assert.match(write.detail, /an unconfirmed save is not a pass/)
+})
+
+test('a placeholder without its marker is not a bound workspace', async () => {
+  const cell = fakeCell()
+  const bound = boundCell()
+  const runner = createRunner({
+    fetch: cell.fetch,
+    farm: farmDir(),
+    store: () => ({ list: async () => [{ id: 'ws-2', host: 'wslremote', root: '/tmp/rw-matrix-0.3.0-rc.2', title: '', placeholder: join(bound.root, 'missing'), createdAt: 'now' }] }),
+    files: { read: async () => ({ ok: true }), write: async () => ({ ok: true }) },
+    ssh: async () => ({ code: 0, stdout: '', stderr: '', cancelled: false }),
+  })
+  const steps = await runner.run({ version: '0.3.0-rc.2' })
+  const bind = steps.find((step) => step.name === 'bind')
+  assert.equal(bind.ok, false)
+  assert.match(bind.detail, /placeholder marker missing/)
 })
 
 test('no farm directory: every step is refused with the reason, never quietly green', async () => {

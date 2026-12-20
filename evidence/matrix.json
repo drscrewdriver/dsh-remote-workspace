@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "plugin": "@drscrewdriver/dsh-remote-workspace",
-  "ranAt": "2026-12-20T23:08:36.586Z",
+  "ranAt": "2026-12-20T23:17:00.415Z",
   "cells": [
     {
       "version": "0.3.0-rc.2",
@@ -19,22 +19,24 @@
         },
         {
           "name": "bind",
-          "ok": false,
-          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+          "ok": true,
+          "detail": "the cell's own bindings.json parsed; workspace ws-dca21b1d-dc41-4577-86d1-f1c22803351c at /tmp/rw-matrix-0.3.0-rc.2, placeholder marker present"
         },
         {
           "name": "read",
-          "ok": false,
-          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+          "ok": true,
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797808622.8)"
         },
         {
           "name": "write",
-          "ok": false,
-          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+          "ok": true,
+          "detail": "save through the adapter landed, and the far side now reads back the same text (35 chars)"
         }
       ],
-      "ok": false
+      "ok": true
     }
   ],
-  "verified": []
+  "verified": [
+    "0.3.0-rc.2"
+  ]
 }
