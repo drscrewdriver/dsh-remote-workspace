@@ -17,14 +17,21 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
 /** What a reply carries. `ok:false` is a rendered line, never a thrown error. */
 export type RemoteReply =
   | { readonly ok: true; readonly op: RemoteOp; readonly value: unknown }
-  | { readonly ok: false; readonly op: string; readonly code: string; readonly message: string }
+  | {
+      readonly ok: false
+      readonly op: string
+      readonly code: string
+      readonly message: string
+      /** Facts a refusal must carry for the page to act: a conflict's own text and version. */
+      readonly detail?: unknown
+    }
 
 /** The facts the browser half needs; supplied by the route, mocked by tests. */
 export interface RemoteApiDeps {
@@ -39,6 +46,16 @@ export interface RemoteApiDeps {
    * for the whole table instead. Absent leaves the panel with no claim at all.
    */
   readonly bindings?: (sessionId?: string) => Promise<unknown>
+  /** Read one bound file; the session, not the page, names the workspace it lives in. */
+  readonly read?: (input: { readonly sessionId: string; readonly path: string; readonly signal?: AbortSignal }) => Promise<unknown>
+  /** Save one bound file under the version the caller read; a mismatch is `conflict`. */
+  readonly write?: (input: {
+    readonly sessionId: string
+    readonly path: string
+    readonly text: string
+    readonly version: string
+    readonly signal?: AbortSignal
+  }) => Promise<unknown>
 }
 
 /**
@@ -108,6 +125,53 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
       return { ok: false, op: known, code, message }
     }
   }
+  if (known === 'read' || known === 'write') {
+    // The SESSION names the workspace, never a root the page sends: a page that could
+    // choose its own root could read outside the binding it claims to be on.
+    const sessionId = body.sessionId
+    if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs the session it acts for` }
+    }
+    const path = body.path
+    if (typeof path !== 'string' || path.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs a path` }
+    }
+    const signal = body.signal instanceof AbortSignal ? body.signal : undefined
+    const carried = signal === undefined ? {} : { signal }
+    if (known === 'read') {
+      const read = deps.read
+      if (read === undefined) {
+        return { ok: false, op: known, code: 'capability', message: 'this Host cannot read a bound file' }
+      }
+      return envelopeOf(known, await read({ sessionId, path, ...carried }))
+    }
+    const write = deps.write
+    if (write === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host cannot save a bound file' }
+    }
+    const text = body.text
+    if (typeof text !== 'string') {
+      return { ok: false, op: known, code: 'bad-request', message: 'write needs the text to save' }
+    }
+    const version = body.version
+    if (typeof version !== 'string' || version === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'write needs the version it read' }
+    }
+    const answer = await write({ sessionId, path, text, version, ...carried })
+    const refusal = envelopeOf(known, answer)
+    // A conflict is only actionable with the other side's text: the page shows both and
+    // waits for an explicit overwrite, so the refusal carries the latest read with it.
+    if (refusal.ok === false && refusal.code === 'conflict' && deps.read !== undefined) {
+      try {
+        const latest = await deps.read({ sessionId, path, ...carried })
+        const detail = detailOf(latest)
+        if (detail !== undefined) return { ...refusal, detail }
+      } catch {
+        // A read that failed leaves the refusal as it was: no blind overwrite.
+      }
+    }
+    return refusal
+  }
   const host = body.host
   if (typeof host !== 'string' || host.trim() === '') {
     return { ok: false, op: known, code: 'bad-request', message: 'browse needs a host name' }
@@ -120,4 +184,43 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
   const result = await deps.browse({ host, ...(path === undefined ? {} : { path }), ...(signal === undefined ? {} : { signal }) })
   if (result.ok === true) return { ok: true, op: known, value: result }
   return { ok: false, op: known, code: result.code, message: result.message }
+}
+/** What one files-face answer carries, trusted for no field. */
+interface FilesAnswer {
+  readonly ok?: unknown
+  readonly code?: unknown
+  readonly message?: unknown
+  readonly text?: unknown
+  readonly version?: unknown
+}
+
+/** The text and version a read answered with, or undefined when it answered none. */
+function detailOf(answer: unknown): { readonly text: string; readonly version: string } | undefined {
+  if (answer === null || typeof answer !== 'object') return undefined
+  const view = answer as FilesAnswer
+  if (view.ok !== true) return undefined
+  if (typeof view.text !== 'string' || typeof view.version !== 'string' || view.version === '') return undefined
+  return { text: view.text, version: view.version }
+}
+
+/**
+ * Wrap a files-face answer in the one envelope the browser reads.
+ *
+ * A refusal keeps the files code (`conflict`, `missing`, `outside-root`, ...) and carries
+ * the text and version it was answered with: that is what makes a conflict actionable
+ * instead of a sentence the page can only print.
+ * @param op - the op that was asked for.
+ * @param answer - the files face answer.
+ * @returns the reply envelope; never a thrown error.
+ */
+function envelopeOf(op: RemoteOp, answer: unknown): RemoteReply {
+  if (answer === null || typeof answer !== 'object') {
+    return { ok: false, op, code: 'unavailable', message: 'the files face answered nothing' }
+  }
+  const view = answer as FilesAnswer
+  if (view.ok === true) return { ok: true, op, value: answer }
+  const code = typeof view.code === 'string' ? view.code : 'unavailable'
+  const message = typeof view.message === 'string' ? view.message : 'the files face refused'
+  const detail = detailOf(answer)
+  return { ok: false, op, code, message, ...(detail === undefined ? {} : { detail }) }
 }

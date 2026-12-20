@@ -137,6 +137,9 @@ async function answer(req: RequestLike, res: ResponseLike, deps: RemoteApiDeps, 
       browse: (request) => deps.browse({ ...request, signal: controller.signal }),
       ...(deps.create === undefined ? {} : { create: deps.create }),
       ...(deps.bindings === undefined ? {} : { bindings: deps.bindings }),
+      // read/write carry the same cancel as browse: a page that leaves stops the call.
+      ...(deps.read === undefined ? {} : { read: (request) => deps.read!({ ...request, signal: controller.signal }) }),
+      ...(deps.write === undefined ? {} : { write: (request) => deps.write!({ ...request, signal: controller.signal }) }),
     })
   } catch (error) {
     settled = true

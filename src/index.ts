@@ -16,6 +16,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { BindingStore } from './bindings.ts'
 import { browse } from './browse.ts'
+import { readFile, writeFile } from './files.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
 import { listHosts, type HostServiceLike } from './hosts.ts'
@@ -169,6 +170,23 @@ export function attachRemoteApi(ctx: Context): void {
   if (typeof host.inject !== 'function') return
   host.inject(['webServer'], (scoped) => {
     const runner = createSshRunner()
+    // One adapter per host name: the same ssh face lists, reads and saves, so a
+    // directory the picker showed is a directory the editor can open.
+    const adapterFor = (candidate: string): ReturnType<typeof createSshFilesAdapter> | null =>
+      isUsableHost(candidate) ? createSshFilesAdapter(candidate, { runner, timeoutMs: SSH_RUN_TIMEOUT_MS }) : null
+    // The claim one session holds, read from the Host's OWN selection: a workspace a
+    // user merely created is not a claim, and the page never chooses a root itself.
+    const claimOf = (sessionId: string): { readonly host: string; readonly root: string } | null => {
+      const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts')) as
+        | { readonly selectionOf?: (session: unknown) => unknown }
+        | undefined
+      if (typeof service?.selectionOf !== 'function') return null
+      const selection = service.selectionOf(sessionId) as { host?: unknown; cwd?: unknown; root?: unknown } | null | undefined
+      const root = selection?.root ?? selection?.cwd
+      if (selection == null || typeof selection.host !== 'string' || typeof root !== 'string') return null
+      if (!isUsableHost(selection.host) || root.trim() === '') return null
+      return { host: selection.host, root }
+    }
     const handle = registerRemoteRoutes(scoped.webServer as WebServerLike | undefined, {
       hosts: () => {
         const family = detectFamily(host).family
@@ -180,7 +198,7 @@ export function attachRemoteApi(ctx: Context): void {
       // side can really list; an unusable name answers `unknown-host` instead of spawning.
       browse: async (request) =>
         browse(
-          (candidate) => (isUsableHost(candidate) ? createSshFilesAdapter(candidate, { runner, timeoutMs: SSH_RUN_TIMEOUT_MS }) : null),
+          adapterFor,
           {
             host: request.host,
             ...(request.path === undefined ? {} : { path: request.path }),
@@ -191,18 +209,50 @@ export function attachRemoteApi(ctx: Context): void {
       // The Session panel asks who owns ONE session. The Host's own selection answers:
       // a binding that was never selected is not a claim, so nothing is inferred.
       bindings: async (sessionId) => {
-        const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts')) as
-          | { readonly selectionOf?: (session: unknown) => unknown }
-          | undefined
         const rows: unknown[] = []
-        if (sessionId !== undefined && typeof service?.selectionOf === 'function') {
-          const selection = service.selectionOf(sessionId) as { host?: unknown; cwd?: unknown; root?: unknown } | null | undefined
-          const root = selection?.root ?? selection?.cwd
-          if (selection != null && typeof selection.host === 'string' && typeof root === 'string') {
-            rows.push({ sessionId, id: '', host: selection.host, root })
-          }
+        if (sessionId !== undefined) {
+          const claim = claimOf(sessionId)
+          if (claim !== null) rows.push({ sessionId, id: '', host: claim.host, root: claim.root })
         }
         return { sessions: rows }
+      },
+      // Read and save name the SESSION, never a root: the same claim the panel shows is
+      // the one the file call is resolved under, so a page cannot reach outside it.
+      read: async (request) => {
+        const claim = claimOf(request.sessionId)
+        if (claim === null) {
+          return { ok: false, host: request.sessionId, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        }
+        const adapter = adapterFor(claim.host)
+        if (adapter === null) {
+          return { ok: false, host: claim.host, code: 'unknown-host', message: `\`${claim.host}\` is not a host this side may reach` }
+        }
+        return readFile(adapter, {
+          host: claim.host,
+          root: claim.root,
+          path: request.path,
+          timeoutMs: SSH_RUN_TIMEOUT_MS,
+          ...(request.signal === undefined ? {} : { signal: request.signal }),
+        })
+      },
+      write: async (request) => {
+        const claim = claimOf(request.sessionId)
+        if (claim === null) {
+          return { ok: false, host: request.sessionId, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        }
+        const adapter = adapterFor(claim.host)
+        if (adapter === null) {
+          return { ok: false, host: claim.host, code: 'unknown-host', message: `\`${claim.host}\` is not a host this side may reach` }
+        }
+        return writeFile(adapter, {
+          host: claim.host,
+          root: claim.root,
+          path: request.path,
+          text: request.text,
+          version: request.version,
+          timeoutMs: SSH_RUN_TIMEOUT_MS,
+          ...(request.signal === undefined ? {} : { signal: request.signal }),
+        })
       },
       create: async (input) => {
         const workspaces = createWorkspaces({

@@ -38,17 +38,27 @@ export interface BridgeFace {
   readonly create: (input: { host: string; root: string }) => Promise<unknown>
   /** The Host's binding table; the Session panel decides per session from it. */
   readonly bindings: (sessionId?: string) => Promise<unknown>
+  /**
+   * Read one bound file. The SESSION names the workspace; the page never sends a root.
+   * Optional so a bridge built by an older client half still lists without an editor.
+   */
+  readonly read?: (sessionId: string, path: string) => Promise<unknown>
+  /** Save under the version that was read; a conflict throws with the other side attached. */
+  readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
 }
 
 /** One failure the page can name. `code` is the Host's code when it gave one. */
 export interface BridgeError extends Error {
   readonly code: string
+  /** What the refusal brought with it: a conflict's latest text and version. */
+  readonly detail?: unknown
 }
 
-function bridgeError(code: string, message: string): BridgeError {
-  const error = new Error(message) as Error & { code?: string }
+function bridgeError(code: string, message: string, detail?: unknown): BridgeError {
+  const error = new Error(message) as Error & { code?: string; detail?: unknown }
   error.name = 'BridgeError'
   error.code = code
+  if (detail !== undefined) error.detail = detail
   return error as BridgeError
 }
 
@@ -82,11 +92,11 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
     } catch {
       payload = undefined
     }
-    const envelope = payload as { ok?: unknown; code?: unknown; message?: unknown; value?: unknown } | undefined
+    const envelope = payload as { ok?: unknown; code?: unknown; message?: unknown; value?: unknown; detail?: unknown } | undefined
     if (envelope !== undefined && envelope.ok === false) {
       const code = typeof envelope.code === 'string' ? envelope.code : `http-${response.status}`
       const message = typeof envelope.message === 'string' ? envelope.message : 'the Host refused the call'
-      throw bridgeError(code, message)
+      throw bridgeError(code, message, envelope.detail)
     }
     if (response.ok !== true) {
       throw bridgeError(`http-${response.status}`, `the Host answered ${response.status}`)
@@ -98,5 +108,7 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
     browse: (host, path) => call('browse', { host, ...(path === undefined ? {} : { path }) }),
     create: (input) => call('create', { host: input.host, root: input.root }),
     bindings: (sessionId) => call('bindings', sessionId === undefined ? {} : { sessionId }),
+    read: (sessionId, path) => call('read', { sessionId, path }),
+    write: (sessionId, path, text, version) => call('write', { sessionId, path, text, version }),
   }
 }

@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { posixQuote, isUsableHost, sshArgv } from '../src/transport.ts'
-import { createSshFilesAdapter, parseListing, LIST_SCRIPT } from '../src/ssh-files.ts'
+import { createSshFilesAdapter, parseListing, LIST_SCRIPT, READ_SCRIPT, WRITE_SCRIPT } from '../src/ssh-files.ts'
+import { Buffer } from 'node:buffer'
 import { browse } from '../src/browse.ts'
 
 const TAB = String.fromCharCode(9)
@@ -105,4 +106,55 @@ test('browse over the ssh adapter: a link is refused, a directory lists', async 
   const refused = await browse(() => linkRun, { host: 'h', path: '/data/link' })
   assert.equal(refused.ok, false)
   assert.equal(refused.code, 'refused')
+})
+
+test('read: the path is one positional argument, and the answer carries its version', async () => {
+  const payload = Buffer.from('hello', 'utf8').toString('base64')
+  const { run, calls } = runner({ code: 0, stdout: '1720000000:5' + NL + payload + NL, stderr: '', cancelled: false })
+  const adapter = createSshFilesAdapter('h', { runner: run })
+  const answer = await adapter.read('/data/a.txt')
+  assert.equal(answer.version, '1720000000:5')
+  assert.equal(Buffer.from(answer.bytes).toString('utf8'), 'hello')
+  assert.deepEqual(calls[0].args, ['/data/a.txt'])
+  // The script is the constant one: a path that reads like a command stays data.
+  assert.equal(calls[0].script, READ_SCRIPT)
+  assert.equal(calls[0].stdin, undefined)
+})
+
+test('read: a link and a directory are facts, not errors', async () => {
+  const link = createSshFilesAdapter('h', { runner: runner({ code: 4, stdout: '', stderr: '', cancelled: false }).run })
+  assert.deepEqual(await link.read('/d/l'), { isDir: false, isSymlink: true })
+  const dir = createSshFilesAdapter('h', { runner: runner({ code: 6, stdout: '', stderr: '', cancelled: false }).run })
+  assert.deepEqual(await dir.read('/d/sub'), { isDir: true, isSymlink: false })
+})
+
+test('read: a host that names no version is a wall, not a silent empty read', async () => {
+  const adapter = createSshFilesAdapter('h', { runner: runner({ code: 0, stdout: NL + 'aGk=' + NL, stderr: '', cancelled: false }).run })
+  await assert.rejects(() => adapter.read('/d/a.txt'), (error) => error.code === 'unavailable')
+})
+
+test('write: the version travels as its own argument and the bytes as stdin', async () => {
+  const { run, calls } = runner({ code: 0, stdout: '1720000009:6' + NL, stderr: '', cancelled: false })
+  const adapter = createSshFilesAdapter('h', { runner: run })
+  const answer = await adapter.write('/data/a.txt', Buffer.from('hellO', 'utf8'), { version: '1720000000:5' })
+  assert.equal(answer.version, '1720000009:6')
+  assert.deepEqual(calls[0].args, ['/data/a.txt', '1720000000:5'])
+  assert.equal(calls[0].script, WRITE_SCRIPT)
+  assert.equal(Buffer.from(calls[0].stdin, 'base64').toString('utf8'), 'hellO')
+})
+
+test('write: a version mismatch is a conflict code, so nothing is overwritten', async () => {
+  const adapter = createSshFilesAdapter('h', { runner: runner({ code: 9, stdout: '', stderr: '', cancelled: false }).run })
+  await assert.rejects(
+    () => adapter.write('/data/a.txt', Buffer.from('x', 'utf8'), { version: 'v1' }),
+    (error) => error.code === 'conflict',
+  )
+})
+
+test('write: the swap is a rename, and the constant script never interpolates the path', () => {
+  assert.match(WRITE_SCRIPT, /mv -f \"\$out\" \"\$p\"/)
+  assert.match(WRITE_SCRIPT, /if \[ \"\$cur\" != \"\$want\" \]; then exit 9; fi/)
+  // The only expansion is the host's own temporary name: no caller text is ever evaluated.
+  assert.equal(WRITE_SCRIPT.includes('eval'), false)
+  assert.match(WRITE_SCRIPT, /\$\{p\}\.rw-\$\$/)
 })

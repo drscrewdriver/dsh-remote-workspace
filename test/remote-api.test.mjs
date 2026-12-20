@@ -29,7 +29,7 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
   // The closed set is the contract: growing it is a deliberate edit, not a drift.
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings'])
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write'])
 })
 
 test('a body that is not an object is refused, and so is a missing op', async () => {
@@ -125,4 +125,71 @@ test('bindings: a non-string sessionId is refused before any dependency is asked
   })
   assert.equal(reply.ok, false)
   assert.equal(asked, 0)
+})
+
+test('read names the session, never a root, and answers the files facts', async () => {
+  const seen = []
+  const reply = await handleRemoteApi({ op: 'read', sessionId: 's1', path: '/r/a.txt', root: '/elsewhere' }, {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+    read: async (input) => { seen.push(input); return { ok: true, text: 'hello', version: 'v1' } },
+  })
+  assert.equal(reply.ok, true)
+  assert.equal(reply.value.text, 'hello')
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].sessionId, 's1')
+  assert.equal(seen[0].path, '/r/a.txt')
+  // A root the page sends is not forwarded: the host resolves the claim itself.
+  assert.equal(seen[0].root, undefined)
+})
+
+test('read and write need the session; a missing capability is a code, not a throw', async () => {
+  const noSession = await handleRemoteApi({ op: 'read', path: '/r/a.txt' }, {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+  })
+  assert.equal(noSession.code, 'bad-request')
+  const noCap = await handleRemoteApi({ op: 'read', sessionId: 's1', path: '/r/a.txt' }, {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+  })
+  assert.equal(noCap.code, 'capability')
+  const noVersion = await handleRemoteApi({ op: 'write', sessionId: 's1', path: '/r/a.txt', text: 'x' }, {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+    write: async () => ({ ok: true, version: 'v2' }),
+  })
+  assert.equal(noVersion.code, 'bad-request')
+})
+
+test('a conflict refusal carries the other side, so the page can show both texts', async () => {
+  const writes = []
+  const reply = await handleRemoteApi(
+    { op: 'write', sessionId: 's1', path: '/r/a.txt', text: 'mine', version: 'v1' },
+    {
+      hosts: () => [],
+      browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+      write: async (input) => { writes.push(input); return { ok: false, host: 'h', code: 'conflict', message: 'changed' } },
+      read: async () => ({ ok: true, text: 'theirs', version: 'v2' }),
+    },
+  )
+  assert.equal(reply.ok, false)
+  assert.equal(reply.code, 'conflict')
+  assert.deepEqual(reply.detail, { text: 'theirs', version: 'v2' })
+  assert.equal(writes[0].version, 'v1')
+  assert.equal(writes[0].text, 'mine')
+})
+
+test('a conflict whose re-read also fails keeps its refusal and never overwrites', async () => {
+  const reply = await handleRemoteApi(
+    { op: 'write', sessionId: 's1', path: '/r/a.txt', text: 'mine', version: 'v1' },
+    {
+      hosts: () => [],
+      browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+      write: async () => ({ ok: false, host: 'h', code: 'conflict', message: 'changed' }),
+      read: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'gone' }),
+    },
+  )
+  assert.equal(reply.code, 'conflict')
+  assert.equal(reply.detail, undefined)
 })

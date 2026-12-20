@@ -54,5 +54,38 @@ test('no listing is asked for before a claim names a host and a root', () => {
 
 test('apply() binds the listing alongside the claim, both from the Host face', () => {
   const src = read(ENTRY, '')
-  assert.match(src, /inject: \(\) => \(\{ bindings: face\.bindings, browse: face\.browse \}\)/)
+  assert.match(src, /inject: \(\) => \(\{ bindings: face\.bindings, browse: face\.browse, read: face\.read, write: face\.write \}\)/)
+  // The editor rides the same binding: a section that could open a file without the
+  // claim it was given would be a second way into the workspace.
+})
+
+test('opening a file names the SESSION, never a root the page picked', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /read\(sessionId, path\)/)
+  assert.equal(/\.read\(host,/.test(src), false, 'a root from the page is not how a read is addressed')
+  // The path is the root that owns the claim, joined to the listed name.
+  assert.match(src, /function pathOf\(root: string, name: string\): string/)
+})
+
+test('a save sends the text and the version the draft READ, and takes the answer by token', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /opened\.draft\.decideSave\(\)/)
+  assert.match(src, /write\(sessionId, current\.path, decision\.text, decision\.version\)/)
+  assert.match(src, /current\.draft\.settle\(decision\.token, value\)/)
+})
+
+test('a conflict keeps both sides on screen and waits for an explicit choice', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /opened\.draft\.phase === 'conflict'/)
+  assert.match(src, /opened\.draft\.remoteText \?\? ''/)
+  assert.match(src, /opened\.draft\.overwrite\(\)/)
+  assert.match(src, /const token = current\.draft\.nextRead\(\)/)
+  assert.match(src, /current\.draft\.reload\(token, \{ ok: true, \.\.\.as \}\)/)
+})
+
+test('a refused save carries the Host code and the conflict detail into the draft', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /code: typeof failure\?\.code === 'string' \? failure\.code : 'unavailable'/)
+  assert.match(src, /\.\.\.\(typeof detail\.text === 'string' \? \{ text: detail\.text \} : \{\}\)/)
+  assert.match(src, /\.\.\(typeof detail\.version === 'string' \? \{ version: detail\.version \} : \{\}\)/)
 })

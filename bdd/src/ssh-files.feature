@@ -1,11 +1,11 @@
 # @bdd-source: src/ssh-files.ts
 # @bdd-anchor: LIST_SCRIPT
 # @bdd-anchor: HOME_SCRIPT
+# @bdd-anchor: READ_SCRIPT
+# @bdd-anchor: WRITE_SCRIPT
 # @bdd-anchor: firstLine
 # @bdd-anchor: parseListing
-# @bdd-anchor: SshFilesOptions
-# @bdd-anchor: createSshFilesAdapter
-# @bdd-hash: 38bf6def3c17
+# @bdd-hash: 56f52ae348b3
 
 Feature: ssh-files
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: ssh-files
 
   Scenario: 【现状】ssh-files 的导出面与锚点一致
     Given 源码文件 "src/ssh-files.ts" 存在于当前工作树
-    And 其导出面包含 `LIST_SCRIPT`、`HOME_SCRIPT`、`firstLine`、`parseListing`、`SshFilesOptions`、`createSshFilesAdapter`
+    And 其导出面包含 `LIST_SCRIPT`、`HOME_SCRIPT`、`READ_SCRIPT`、`WRITE_SCRIPT`、`firstLine`、`parseListing`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/ssh-files.feature 的锚点与源码导出一一对应
 

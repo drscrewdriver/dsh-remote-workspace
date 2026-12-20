@@ -86,7 +86,7 @@ export function apply(ctx: ClientContext): void {
         order: 60,
         label: DEFAULT_LABEL,
         priority: -100,
-        inject: () => ({ bindings: face.bindings, browse: face.browse }),
+        inject: () => ({ bindings: face.bindings, browse: face.browse, read: face.read, write: face.write }),
       },
       RemoteWorkspaceSection,
     )
@@ -119,6 +119,18 @@ function hostFace(ctx: ClientContext): HostFace {
     },
     browse: async (host, path) => bridgeFace().browse(host, path),
     create: async (input) => bridgeFace().create(input),
+    read: async (sessionId, path) => {
+      const bridge = bridgeFace()
+      // A bridge built by an older client half lists without an editor: the section then
+      // shows the listing and no save, which is a fact rather than a silent failure.
+      if (typeof bridge.read !== 'function') return null
+      return bridge.read(sessionId, path)
+    },
+    write: async (sessionId, path, text, version) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.write !== 'function') throw Object.assign(new Error('this page cannot save a remote file'), { code: 'bridge/unavailable' })
+      return bridge.write(sessionId, path, text, version)
+    },
   }
 }
 

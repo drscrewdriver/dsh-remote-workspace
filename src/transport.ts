@@ -29,6 +29,8 @@ export interface RunSpec {
   readonly script: string
   /** Positional parameters handed to that script; each is quoted on its own. */
   readonly args?: readonly string[]
+  /** Bytes the remote script reads on stdin; absent means the script gets none. */
+  readonly stdin?: string
   readonly signal?: AbortSignal
   readonly timeoutMs?: number
 }
@@ -115,7 +117,12 @@ export function createSshRunner(options: SshRunnerOptions = {}): RemoteRunner {
         reject(error)
         return
       }
-      const child = launch(argv[0] as string, argv.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+      const writeStdin = typeof spec.stdin === 'string'
+      const child = launch(argv[0] as string, argv.slice(1), {
+        stdio: [writeStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      })
+      if (writeStdin) child.stdin?.end(spec.stdin as string)
       const out: Buffer[] = []
       const err: Buffer[] = []
       let size = 0

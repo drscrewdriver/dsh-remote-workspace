@@ -5,7 +5,7 @@
 # @bdd-anchor: RemoteRunner
 # @bdd-anchor: posixQuote
 # @bdd-anchor: isUsableHost
-# @bdd-hash: 41366e7e4410
+# @bdd-hash: e5ff0b1700ea
 
 Feature: transport
   作为本仓维护者
