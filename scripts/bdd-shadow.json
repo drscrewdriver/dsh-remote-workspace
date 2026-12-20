@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 29,
-    "mirrors": 29,
-    "anchors": 168
+    "files": 31,
+    "mirrors": 31,
+    "anchors": 174
   },
   "mirrors": [
     {
@@ -57,6 +57,14 @@
     {
       "src": "src/client/open-model.ts",
       "mirror": "bdd/src/client/open-model.feature"
+    },
+    {
+      "src": "src/client/panel-model.ts",
+      "mirror": "bdd/src/client/panel-model.feature"
+    },
+    {
+      "src": "src/client/panel-section.tsx",
+      "mirror": "bdd/src/client/panel-section.feature"
     },
     {
       "src": "src/compat/doctor.ts",

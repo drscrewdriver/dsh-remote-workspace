@@ -64,6 +64,8 @@ export interface HostFace {
    * a Host that cannot register workspaces gets an honest note, never a silent no-op.
    */
   readonly create?: (input: { host: string; root: string }) => Promise<unknown>
+  /** The claim one session holds; the Session panel section reads only this. */
+  readonly bindings?: (sessionId?: string) => Promise<unknown>
 }
 
 /** The page's copy, one dictionary per rendering. */

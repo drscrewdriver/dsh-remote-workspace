@@ -176,6 +176,22 @@ export function attachRemoteApi(ctx: Context): void {
         code: 'unavailable' as const,
         message: 'this Host has no files adapter yet (Phase 5)',
       }),
+      // The Session panel asks who owns ONE session. The Host's own selection answers:
+      // a binding that was never selected is not a claim, so nothing is inferred.
+      bindings: async (sessionId) => {
+        const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts')) as
+          | { readonly selectionOf?: (session: unknown) => unknown }
+          | undefined
+        const rows: unknown[] = []
+        if (sessionId !== undefined && typeof service?.selectionOf === 'function') {
+          const selection = service.selectionOf(sessionId) as { host?: unknown; cwd?: unknown; root?: unknown } | null | undefined
+          const root = selection?.root ?? selection?.cwd
+          if (selection != null && typeof selection.host === 'string' && typeof root === 'string') {
+            rows.push({ sessionId, id: '', host: selection.host, root })
+          }
+        }
+        return { sessions: rows }
+      },
       create: async (input) => {
         const workspaces = createWorkspaces({
           dshHome: resolveDshHome(),

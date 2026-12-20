@@ -28,7 +28,8 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.ok, false)
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create'])
+  // The closed set is the contract: growing it is a deliberate edit, not a drift.
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings'])
 })
 
 test('a body that is not an object is refused, and so is a missing op', async () => {
@@ -96,4 +97,32 @@ test('a cancelled caller is answered once and never retried', async () => {
   assert.equal(reply.ok, false)
   assert.equal(reply.code, 'cancelled')
   assert.equal(seen.length, 1, 'a cancelled call is not retried')
+})
+test('bindings: the panel asks for ONE session and the Host is told which', async () => {
+  const asked = []
+  const deps = {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+    bindings: async (sessionId) => { asked.push(sessionId); return { sessions: [] } },
+  }
+  const reply = await handleRemoteApi({ op: 'bindings', sessionId: 's7' }, deps)
+  assert.equal(reply.ok, true)
+  assert.deepEqual(asked, ['s7'])
+})
+
+test('bindings: an absent table is a rendered capability line, never an empty one', async () => {
+  const reply = await handleRemoteApi({ op: 'bindings' }, { hosts: () => [], browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }) })
+  assert.equal(reply.ok, false)
+  assert.equal(reply.ok === false ? reply.code : '', 'capability')
+})
+
+test('bindings: a non-string sessionId is refused before any dependency is asked', async () => {
+  let asked = 0
+  const reply = await handleRemoteApi({ op: 'bindings', sessionId: 7 }, {
+    hosts: () => [],
+    browse: async () => ({ ok: false, host: 'h', code: 'unavailable', message: 'no adapter' }),
+    bindings: async () => { asked += 1; return {} },
+  })
+  assert.equal(reply.ok, false)
+  assert.equal(asked, 0)
 })

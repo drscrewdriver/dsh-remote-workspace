@@ -17,7 +17,7 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse', 'create'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
@@ -34,6 +34,11 @@ export interface RemoteApiDeps {
   readonly browse: (request: { host: string; path?: string; signal?: AbortSignal }) => Promise<BrowseResult>
   /** Create (or find) the workspace at host+root; absent on a Host that cannot register one. */
   readonly create?: (input: { host: string; root: string; title?: string }) => Promise<unknown>
+  /**
+   * The claim one session holds, as the Host's own selection reports it; `undefined` asks
+   * for the whole table instead. Absent leaves the panel with no claim at all.
+   */
+  readonly bindings?: (sessionId?: string) => Promise<unknown>
 }
 
 /**
@@ -60,6 +65,19 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
   const known = op as RemoteOp
   if (known === 'listHosts') {
     return { ok: true, op: known, value: await deps.hosts() }
+  }
+  if (known === 'bindings') {
+    // An absent table is a rendered sentence, never an empty one that would read as "no
+    // remote workspaces" on a Host that simply has no store to speak from.
+    const bindings = deps.bindings
+    if (bindings === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host cannot report its bindings' }
+    }
+    const sessionId = body.sessionId
+    if (sessionId !== undefined && typeof sessionId !== 'string') {
+      return { ok: false, op: known, code: 'bad-request', message: 'sessionId must be a string when present' }
+    }
+    return { ok: true, op: known, value: await bindings(sessionId === '' ? undefined : sessionId) }
   }
   if (known === 'create') {
     // An absent capability is a rendered sentence, not a thrown error: the page shows it.

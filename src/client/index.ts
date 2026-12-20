@@ -22,6 +22,8 @@ import { createElement } from 'react'
 import { createHttpFace, type BridgeFace } from './bridge.ts'
 import { COPY, RemoteWorkspaceDirectoryFlow, type FlowCopy, type HostFace } from './directory-flow.tsx'
 import { FLOW_PRIORITY, FLOW_SLOTS, SLOT_ID, registrationPlan } from './flow-model.ts'
+import { DEFAULT_LABEL } from './panel-model.ts'
+import { RemoteWorkspaceSection } from './panel-section.tsx'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
@@ -37,9 +39,19 @@ interface ClientContext {
   readonly effect?: (body: () => void | (() => void), label?: string) => unknown
 }
 
+/** Registration options a list slot reads besides the name: its id, label and order. */
+interface SectionOptions {
+  readonly name: string
+  readonly id?: string
+  readonly order?: number
+  readonly label?: string
+  readonly priority?: number
+  readonly inject?: () => unknown
+}
+
 interface SlotsService {
   inject: (name: string, factory: () => unknown) => unknown
-  register: (options: { name: string; priority?: number; inject?: () => unknown }, component: unknown) => unknown
+  register: (options: SectionOptions, component: unknown) => unknown
 }
 
 /** The namespace the Host half mounts; its absence is a fact the page reports. */
@@ -65,6 +77,19 @@ export function apply(ctx: ClientContext): void {
         RemoteWorkspaceDirectoryFlow,
       )
     }
+    // The Session panel section rides the same injected chain: disposing it empties the
+    // section too, so a disabled plugin leaves no half a panel behind.
+    yield slots.register(
+      {
+        name: 'conversation.session.panel.section',
+        id: 'remote-workspace',
+        order: 60,
+        label: DEFAULT_LABEL,
+        priority: -100,
+        inject: () => ({ bindings: face.bindings }),
+      },
+      RemoteWorkspaceSection,
+    )
   }))
   if (typeof ctx.effect === 'function') {
     ctx.effect(() => {

@@ -136,6 +136,7 @@ async function answer(req: RequestLike, res: ResponseLike, deps: RemoteApiDeps, 
       hosts: deps.hosts,
       browse: (request) => deps.browse({ ...request, signal: controller.signal }),
       ...(deps.create === undefined ? {} : { create: deps.create }),
+      ...(deps.bindings === undefined ? {} : { bindings: deps.bindings }),
     })
   } catch (error) {
     settled = true
