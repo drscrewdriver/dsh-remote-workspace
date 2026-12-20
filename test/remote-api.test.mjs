@@ -1,0 +1,99 @@
+// remote-api.test.mjs -- one envelope for every browser call, and the facts it preserves.
+//
+// Rules under test: a caller's mistake is a refusal (never a throw), an unknown op
+// touches no dependency, and a browse failure keeps its own code instead of collapsing
+// into one generic error the picker could not render.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { handleRemoteApi, REMOTE_OPS } from '../src/remote-api.ts'
+
+function deps({ hosts = ['build-1', 'build-2'], listing } = {}) {
+  const calls = []
+  return {
+    calls,
+    value: {
+      hosts: () => hosts,
+      browse: async request => {
+        calls.push(request)
+        if (listing !== undefined) return listing(request)
+        return { ok: true, host: request.host, path: request.path ?? '/home/u', entries: [] }
+      },
+    },
+  }
+}
+
+test('an op outside the closed set is refused without touching a dependency', async () => {
+  const { calls, value } = deps()
+  const reply = await handleRemoteApi({ op: 'deleteEverything' }, value)
+  assert.equal(reply.ok, false)
+  assert.equal(reply.code, 'bad-op')
+  assert.equal(calls.length, 0)
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse'])
+})
+
+test('a body that is not an object is refused, and so is a missing op', async () => {
+  const { calls, value } = deps()
+  for (const body of [null, [], 'listHosts', 42]) {
+    const reply = await handleRemoteApi(body, value)
+    assert.equal(reply.ok, false)
+    assert.equal(reply.code, 'bad-request')
+  }
+  const noOp = await handleRemoteApi({}, value)
+  assert.equal(noOp.code, 'bad-op')
+  assert.equal(calls.length, 0)
+})
+
+test('listHosts answers the host list in the order the host service gave it', async () => {
+  const { value } = deps({ hosts: ['b', 'a'] })
+  const reply = await handleRemoteApi({ op: 'listHosts' }, value)
+  assert.equal(reply.ok, true)
+  assert.deepEqual(reply.value, ['b', 'a'])
+})
+
+test('browse carries the request through and returns the listing as the value', async () => {
+  const { calls, value } = deps()
+  const reply = await handleRemoteApi({ op: 'browse', host: 'build-1', path: '/srv/proj' }, value)
+  assert.equal(reply.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].host, 'build-1')
+  assert.equal(calls[0].path, '/srv/proj')
+  assert.equal(reply.value.ok, true)
+})
+
+test('browse without a host is refused before the adapter is asked', async () => {
+  const { calls, value } = deps()
+  for (const body of [{ op: 'browse' }, { op: 'browse', host: '  ' }, { op: 'browse', host: 7 }]) {
+    const reply = await handleRemoteApi(body, value)
+    assert.equal(reply.ok, false)
+    assert.equal(reply.code, 'bad-request')
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('a browse failure keeps its own code instead of collapsing into one error', async () => {
+  const { calls, value } = deps({
+    listing: request => ({ ok: false, host: request.host, code: 'unknown-host', message: 'no such host' }),
+  })
+  const reply = await handleRemoteApi({ op: 'browse', host: 'gone' }, value)
+  assert.equal(reply.ok, false)
+  assert.equal(reply.code, 'unknown-host')
+  assert.equal(reply.message, 'no such host')
+  assert.equal(calls.length, 1)
+})
+
+test('a cancelled caller is answered once and never retried', async () => {
+  const controller = new AbortController()
+  const seen = []
+  const value = {
+    hosts: () => [],
+    browse: async request => {
+      seen.push(request.signal?.aborted)
+      controller.abort()
+      return { ok: false, host: request.host, code: 'cancelled', message: 'caller cancelled' }
+    },
+  }
+  const reply = await handleRemoteApi({ op: 'browse', host: 'h', signal: controller.signal }, value)
+  assert.equal(reply.ok, false)
+  assert.equal(reply.code, 'cancelled')
+  assert.equal(seen.length, 1, 'a cancelled call is not retried')
+})

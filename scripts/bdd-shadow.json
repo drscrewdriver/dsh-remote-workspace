@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 23,
-    "mirrors": 23,
-    "anchors": 133
+    "files": 24,
+    "mirrors": 24,
+    "anchors": 138
   },
   "mirrors": [
     {
@@ -85,6 +85,10 @@
     {
       "src": "src/placeholder.ts",
       "mirror": "bdd/src/placeholder.feature"
+    },
+    {
+      "src": "src/remote-api.ts",
+      "mirror": "bdd/src/remote-api.feature"
     },
     {
       "src": "src/remote-gate.ts",
