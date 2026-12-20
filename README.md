@@ -4,27 +4,50 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.1.0-alpha.0` scaffold. Nothing is registered yet; the family probe
-> arrives in Phase 2.
+> Status: `0.1.0-alpha.0` implementation line, working on real host cells.
+> Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
+> all PASS (`6 passed, 0 failed`), tests `404 pass / 0 fail / 6 skip` (the six
+> skips are the `test:live` cases that need a real sshd; run them with
+> `npm run test:live`). Host coverage: six cells — `0.3.0-alpha.1`,
+> `0.3.0-rc.1`…`0.3.0-rc.4` (modern) and `0.2.3-alpha.4` (compat-0.2) — each ran
+> doctor → create → bind → read → write green (`evidence/matrix.json`).
 
-## What it will do
+## What works today
 
-- **Browse a host** — list directories on a remote host; never preselected, never
-  an implicit global active host.
+- **Browse a host** — `listHosts` / `browse` list directories on a remote host
+  over the host's own `ssh`; never preselected, never an implicit global active
+  host, 200 entries per page with a truncation flag.
 - **Add workspace** — a remote directory becomes a workspace whose local
-  placeholder holds one marker file only. No user files are copied.
+  placeholder holds one `.dsh-remote-workspace` marker file only. Creating the
+  same host+root twice returns the same id (`created:false`); no user files are
+  copied.
 - **Bind sessions** — a session whose cwd falls inside a bound root is routed to
-  that host; a failed route rejects instead of silently falling back to local.
-- **Read/write remote files** — explicit errors, version-checked writes, no
-  automatic overwrite, no binary content in the text channel.
+  that host on `session/created` and on every `agent/pre-step`; a failed route
+  returns `deny`, never a silent fallback to local. `resume`/`fork` restore the
+  selection from the log; a removed host rejects instead of re-binding.
+- **Read/write remote files** — explicit error codes (`unreachable`,
+  `not-a-directory`, `outside-root`, `binary`, `too-large`, `conflict`), writes
+  are version-checked (`stat` seconds-to-nanoseconds), no automatic overwrite,
+  no binary content in the text channel, cancelled calls never cache a failure.
+- **Files in the UI** — a Session panel section lists the remote root and saves
+  edits with conflict handling; a file-link tab opens `file`-type remote links in
+  this package's own tab; a read-only Changes view carries `git status`/`git diff`
+  from the far side.
 
 ## Invariants
 
 - The built-in file tree, preview and search are untouched when this plugin is
-  disabled or removed.
-- Every path is checked against the binding root (component boundaries, no link
-  following unless the root itself is a link).
-- Nothing is guessed: an unknown host shape reports `supported:false`.
+  disabled or removed: every registration (two `directoryFlow` slots, the panel
+  section, the link tab, the listener, the reaper timer) goes through a disposer,
+  and nothing registers a process-level route.
+- Every path is checked against the binding root (component boundaries, `..`
+  folded, no link following unless the root itself is a link, Windows case/UNC
+  handled).
+- Nothing is guessed: an unknown host shape reports `supported:false` and names
+  what is missing; a version out of range is `supported:false` even when the
+  services look right.
+- A damaged `bindings.json` is moved aside as `.corrupt-<ts>` and reported; it is
+  never read as an empty workspace set.
 
 ## Install
 
@@ -32,18 +55,40 @@ remote side — without mirroring anything locally.
 dsh plugin add @drscrewdriver/dsh-remote-workspace
 ```
 
-Requires DSH `>=0.3.0-alpha.1 <0.4.0-0`.
+Requires DSH `>=0.3.0-alpha.1 <0.4.0-0`. The `compat-0.2` variant
+(`npm run variant:build`, range `>=0.2.3-alpha.4 <0.3.0-0`) is built from the same
+tree and verified on `0.2.3-alpha.4`.
 
 ## Known limitations
 
-- **No remote `@` completion.** The host exposes no composer completion seam this version
-  (`chatFileMentions` resolves prose links for a closing Turn, it does not feed the input
-  palette), so the plugin does not patch one in. Remote paths are reachable through the
-  workspace pages and file links instead.
-- **Remote terminal is fenced, not wired.** `src/launcher-fence.ts` already decides whether a
-  cwd may start a remote shell and yields exactly `ssh -t -- <host>`, but the host terminal
-  controller accepts only a discovered `shellPath` per request — no argv or cwd override — so
-  no binding-driven terminal can be opened until that seam exists.
+- **No remote `@` completion.** The host exposes no composer completion seam this
+  version (`chatFileMentions` resolves prose links for a closing Turn; it does not
+  feed the input palette), so the plugin does not patch one in. Remote paths are
+  reachable through the workspace pages and file links instead.
+- **Remote terminal is fenced, not wired.** `src/launcher-fence.ts` decides
+  whether a cwd may start a remote shell and yields exactly `ssh -t -- <host>`, but
+  the host terminal controller accepts only a discovered `shellPath` per request —
+  no argv/cwd override — so no binding-driven terminal can be opened until that
+  seam exists. `bash pwd` = remote root is therefore unproven.
+- **No browser e2e yet.** The DOM assertions for the add-workspace flow and the
+  remote-files flow need a driven browser; the `playwright` connector in this
+  environment is `review-all`, so every call returns `needs_review`. The scripts are
+  not written and no run is claimed; the rules they would assert are already
+  covered as values by unit tests.
+- **Nothing is published.** `npm pack` is verified (39 entries, both halves, no
+  test bed) and tagged `v0.1.0-alpha.0`, but `npm whoami` is `need auth` here, so
+  no dist-tag or prerelease resolution has been proven.
+
+## Verification
+
+```console
+npm run gate        # size, build, typecheck, bdd, test-shadow, test
+npm run test:live   # the six sshd cases, against a real sshd
+node scripts/verify-matrix.mjs --cell <version>   # one host cell, end to end
+```
+
+Evidence lives in `evidence/` (`matrix.json` for the six cells,
+`cell-<version>.json` for a single rerun).
 
 ## License
 
