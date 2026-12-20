@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 9,
-    "mirrors": 9,
-    "anchors": 47
+    "files": 10,
+    "mirrors": 10,
+    "anchors": 53
   },
   "mirrors": [
     {
@@ -49,6 +49,10 @@
     {
       "src": "src/index.ts",
       "mirror": "bdd/src/index.feature"
+    },
+    {
+      "src": "src/path-policy.ts",
+      "mirror": "bdd/src/path-policy.feature"
     }
   ]
 }
