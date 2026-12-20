@@ -1,10 +1,11 @@
 # @bdd-source: src/session-hooks.ts
 # @bdd-anchor: HookHost
+# @bdd-anchor: SessionHooks
 # @bdd-anchor: SessionLike
 # @bdd-anchor: sessionIdOf
 # @bdd-anchor: cwdOf
 # @bdd-anchor: attachSessionHooks
-# @bdd-hash: e11746c9cd21
+# @bdd-hash: 622a8d6ba522
 
 Feature: session-hooks
   作为本仓维护者
@@ -13,7 +14,7 @@ Feature: session-hooks
 
   Scenario: 【现状】session-hooks 的导出面与锚点一致
     Given 源码文件 "src/session-hooks.ts" 存在于当前工作树
-    And 其导出面包含 `HookHost`、`SessionLike`、`sessionIdOf`、`cwdOf`、`attachSessionHooks`
+    And 其导出面包含 `HookHost`、`SessionHooks`、`SessionLike`、`sessionIdOf`、`cwdOf`、`attachSessionHooks`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/session-hooks.feature 的锚点与源码导出一一对应
 

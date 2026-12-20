@@ -52,7 +52,10 @@ export function apply(ctx: ClientContext): void {
   const face = hostFace(ctx)
   const injected = (): { face: HostFace; copy: FlowCopy } => ({ face, copy: copyFor(ctx) })
   const plan = registrationPlan()
-  slots.inject(plan[0].name, () => slots.inject(plan[1].name, function* () {
+  // The injected chain is itself a disposer: yielding each `register` result keeps the
+  // two cells in that chain, so disposing the effect empties BOTH holes instead of
+  // leaving an occupant behind that would keep rendering for a plugin that is gone.
+  const install = (): unknown => slots.inject(plan[0].name, () => slots.inject(plan[1].name, function* () {
     for (const cell of plan) {
       yield slots.register(
         { name: cell.name, priority: cell.priority, inject: injected },
@@ -60,6 +63,16 @@ export function apply(ctx: ClientContext): void {
       )
     }
   }))
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => {
+      const dispose = install()
+      return () => {
+        if (typeof dispose === 'function') (dispose as () => void)()
+      }
+    }, 'remote-workspace.directory-flow')
+  } else {
+    install()
+  }
 }
 
 /**

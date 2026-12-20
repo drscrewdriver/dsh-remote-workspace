@@ -1,9 +1,4 @@
 {
   "$comment": "Each exemption names the phase that will land its behavioural test. The list may only shrink.",
-  "allow": [
-    {
-      "src": "src/index.ts",
-      "reason": "Phase 2 lands the family probe, which is the first behavioural test for the host entry"
-    }
-  ]
+  "allow": []
 }

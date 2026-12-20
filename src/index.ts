@@ -55,6 +55,7 @@ interface ExecHostService {
 
 interface AdmissionHost extends HookHost {
   readonly inject?: (deps: readonly string[], callback: (scoped: Record<string, unknown>) => void) => unknown
+  readonly effect?: (body: () => void | (() => void), label?: string) => unknown
   readonly logger?: { info?: (message: string) => void; warn?: (message: string) => void }
 }
 
@@ -87,11 +88,16 @@ export function attachAdmission(ctx: Context): void {
       }
     }
     void refresh()
-    host.on('session/created', (session: unknown) => {
+    // This half's own tracker is a listener too, so it goes into the same disposal set
+    // as the hooks: "disable leaves no listener" has to hold for the snapshot tracker
+    // and not only for the two binding hooks.
+    const owned: (() => void)[] = []
+    const tracked = host.on('session/created', (session: unknown) => {
       const id = sessionIdOf(session)
       if (id !== null) sessionById.set(id, session)
       void refresh()
     })
+    if (typeof tracked === 'function') owned.push(tracked as () => void)
     const admission = createAdmission({
       match: (cwd) => snapshot.match(cwd),
       // The snapshot is the authority: a workspace removed a moment ago is gone here too.
@@ -110,7 +116,23 @@ export function attachAdmission(ctx: Context): void {
         return { ok: true }
       },
     })
-    attachSessionHooks(host, admission)
+    const hooks = attachSessionHooks(host, admission)
+    // Cordis runs the effect body now and keeps the returned disposer: disabling this
+    // row (or the whole plugin) drops both listeners instead of leaving them attached.
+    if (typeof host.effect === 'function') {
+      host.effect(() => () => {
+        hooks.dispose()
+        while (owned.length > 0) {
+          const dispose = owned.pop()
+          if (dispose === undefined) continue
+          try {
+            dispose()
+          } catch {
+            // Already unregistered: the rest of the set still runs.
+          }
+        }
+      }, 'remote-workspace.session-hooks')
+    }
   })
 }
 

@@ -23,6 +23,14 @@ export interface HookHost {
   readonly logger?: { info?: (message: string) => void; warn?: (message: string) => void }
 }
 
+/** The listeners one attach owns, and the way to drop every one of them. */
+export interface SessionHooks {
+  /** The disposers the host handed back, in registration order. */
+  readonly disposers: readonly (() => void)[]
+  /** Run every disposer once; safe to call more than once, never throws. */
+  dispose(): void
+}
+
 /** The readable parts of a session (an Agent's `session` has the same shape). */
 export interface SessionLike {
   readonly id?: string
@@ -73,8 +81,14 @@ function sessionOf(payload: PreStepPayload | unknown): unknown {
  * @param host - the context exposing `on` and an optional logger.
  * @param admission - the admission this plugin keeps for its lifetime.
  */
-export function attachSessionHooks(host: HookHost, admission: Admission): void {
-  host.on('session/created', (session: unknown) => {
+export function attachSessionHooks(host: HookHost, admission: Admission): SessionHooks {
+  // Every listener's disposer comes back from `on`; keeping them here is what makes
+  // "disable the plugin" mean "no listener left", instead of "hidden until reload".
+  const disposers: (() => void)[] = []
+  const keep = (returned: unknown): void => {
+    if (typeof returned === 'function') disposers.push(returned as () => void)
+  }
+  keep(host.on('session/created', (session: unknown) => {
     const id = sessionIdOf(session)
     if (id === null) return
     // Returned, not void: an observer (a test, a host) can wait for the answer.
@@ -82,12 +96,12 @@ export function attachSessionHooks(host: HookHost, admission: Admission): void {
       if (outcome.ok || outcome.action !== 'bind') return
       host.logger?.warn?.(`[remote-workspace] ${outcome.reason}`)
     })
-  })
+  }))
 
   const stepHost = host as unknown as {
     on(event: 'agent/pre-step', handler: (payload: unknown, next: () => Promise<unknown>) => Promise<unknown>): unknown
   }
-  stepHost.on('agent/pre-step', async (payload: unknown, next: () => Promise<unknown>) => {
+  keep(stepHost.on('agent/pre-step', async (payload: unknown, next: () => Promise<unknown>) => {
     const session = sessionOf(payload)
     const id = sessionIdOf(session)
     const outcome = await admission.ensureBound(id ?? '', cwdOf(session))
@@ -98,5 +112,20 @@ export function attachSessionHooks(host: HookHost, admission: Admission): void {
       return reply
     }
     return next()
-  })
+  }))
+
+  return {
+    disposers,
+    dispose(): void {
+      while (disposers.length > 0) {
+        const dispose = disposers.pop()
+        if (dispose === undefined) continue
+        try {
+          dispose()
+        } catch {
+          // A disposer that throws has already lost its registration; the rest still run.
+        }
+      }
+    },
+  }
 }
