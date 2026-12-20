@@ -1,10 +1,11 @@
 # @bdd-source: src/client/index.ts
 # @bdd-anchor: PACKAGE_NAME
+# @bdd-anchor: InstallReport
 # @bdd-anchor: SLOT_ID
 # @bdd-anchor: inject
 # @bdd-anchor: apply
 # @bdd-anchor: clientEntry
-# @bdd-hash: 5405f6b111ce
+# @bdd-hash: fe15dd0ee920
 
 Feature: client/index
   作为本仓维护者
@@ -13,7 +14,7 @@ Feature: client/index
 
   Scenario: 【现状】client/index 的导出面与锚点一致
     Given 源码文件 "src/client/index.ts" 存在于当前工作树
-    And 其导出面包含 `PACKAGE_NAME`、`SLOT_ID`、`inject`、`apply`、`clientEntry`
+    And 其导出面包含 `PACKAGE_NAME`、`InstallReport`、`SLOT_ID`、`inject`、`apply`、`clientEntry`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/client/index.feature 的锚点与源码导出一一对应
 

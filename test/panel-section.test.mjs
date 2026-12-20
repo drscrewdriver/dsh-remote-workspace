@@ -29,7 +29,8 @@ test('apply() registers the section on the host list slot, with its own id and o
 
 test('the section rides the same injected chain, so disposing empties it too', () => {
   const src = read(ENTRY, '')
-  const sectionAt = src.indexOf("'conversation.session.panel.section'")
+  const sectionAt = src.indexOf('slots.inject(PANEL_SECTION')
+
   const planAt = src.indexOf('for (const cell of plan)')
   assert.equal(planAt >= 0 && sectionAt > planAt, true, 'the section register must sit inside the plan chain')
 })
@@ -100,4 +101,13 @@ test('a refused save carries the Host code and the conflict detail into the draf
   assert.match(src, /code: typeof failure\?\.code === 'string' \? failure\.code : 'unavailable'/)
   assert.match(src, /\.\.\.\(typeof detail\.text === 'string' \? \{ text: detail\.text \} : \{\}\)/)
   assert.match(src, /\.\.\(typeof detail\.version === 'string' \? \{ version: detail\.version \} : \{\}\)/)
+})
+test('a child hole is reached through its own inject, never registered bare', () => {
+  // 0.3.0-rc.4 declares `conversation.session.panel.section` and `sidebar.right.pane.tab` as
+  // children of the panel / sidebar entries. A bare register of a child name throws
+  // `slot "..." is not declared` at install time and takes the WHOLE effect down with it,
+  // so the flows never mount either. The inject wrapper is the declaration edge.
+  const src = read(ENTRY, '')
+  assert.match(src, /yield slots\.inject\(PANEL_SECTION, \(\) => slots\.register\(/)
+  assert.match(src, /yield slots\.inject\(FILE_TAB_TAB, \(\) => slots\.register\(/)
 })

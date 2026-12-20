@@ -117,10 +117,14 @@ test('the client half installs both holes through one effect (source contract)',
   assert.match(source, /'remote-workspace\.directory-flow'/, 'the effect has no label to find it by')
   assert.match(source, /const dispose = install\(\)/, 'the effect never obtains the chain disposer')
   assert.match(source, /typeof dispose === 'function'/, 'the chain disposer is not called on dispose')
-  // One install path only: a bare second `slots.inject(` outside `install` would leave
-  // an occupant behind that the effect cannot reach.
-  const bareInject = source.split('slots.inject(').length - 1
-  assert.equal(bareInject, 2, 'expected the two nested injections inside install(), no third')
+  // One install path only: every hole is entered through its own `inject`, and all four
+  // sit inside `install`. Two of them are the flow cells; the other two are the child
+  // seats (panel section, file tab), which 0.3.0-rc.4 refuses to register bare. An
+  // injection outside `install` would leave an occupant the effect cannot dispose.
+  const injects = source.split('slots.inject(').length - 1
+  assert.equal(injects, 4, 'expected four injections (two cells, two child seats)')
+  const chain = source.slice(source.indexOf('const install ='), source.indexOf('const installType ='))
+  assert.equal(chain.split('slots.inject(').length - 1, 4, 'an injection sits outside install()')
 })
 test('a disposed gate leaves no timer that could fire after the call ended', async () => {
   const gate = openGate({ timeoutMs: 5 })

@@ -29,6 +29,27 @@ import { RemoteFileTab } from './file-tab.tsx'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
+/** The two child seats this entry occupies beside the two flow cells. */
+const PANEL_SECTION = 'conversation.session.panel.section'
+const FILE_TAB_TAB = 'sidebar.right.pane.tab'
+
+/**
+ * What the install did, as a value a page or an e2e can read: which holes were filled,
+ * and -- when the Host refused one -- the sentence it refused with. A plugin that cannot
+ * register must say so; a silently empty hole reads as 'the Host has no such surface'.
+ */
+export interface InstallReport {
+  readonly installed: boolean
+  readonly slots: readonly string[]
+  readonly error?: string
+}
+
+const REPORT_KEY = '__DSH_REMOTE_WORKSPACE__'
+
+function report(next: InstallReport): void {
+  (globalThis as Record<string, unknown>)[REPORT_KEY] = next
+}
+
 export { SLOT_ID }
 
 /** Required client service: the hole registry. */
@@ -87,6 +108,7 @@ export function apply(ctx: ClientContext): void {
   // two cells in that chain, so disposing the effect empties BOTH holes instead of
   // leaving an occupant behind that would keep rendering for a plugin that is gone.
   const install = (): unknown => slots.inject(plan[0].name, () => slots.inject(plan[1].name, function* () {
+    try {
     for (const cell of plan) {
       yield slots.register(
         { name: cell.name, priority: cell.priority, inject: injected },
@@ -95,9 +117,12 @@ export function apply(ctx: ClientContext): void {
     }
     // The Session panel section rides the same injected chain: disposing it empties the
     // section too, so a disabled plugin leaves no half a panel behind.
-    yield slots.register(
+    // A child hole is declared by its parent's `children` table, so it is only reachable
+    // through its own `inject`: a bare `register` of a child name throws
+    // `slot "..." is not declared`. Wrapping keeps the same disposal guarantee.
+    yield slots.inject(PANEL_SECTION, () => slots.register(
       {
-        name: 'conversation.session.panel.section',
+        name: PANEL_SECTION,
         id: 'remote-workspace',
         order: 60,
         label: DEFAULT_LABEL,
@@ -113,18 +138,26 @@ export function apply(ctx: ClientContext): void {
         }),
       },
       RemoteWorkspaceSection,
-    )
+    ))
     // The file-link tab: a `dsh-resource://file/session/…` address whose Session this page
     // holds a binding for opens HERE, reading the far side, instead of in the built-in
     // viewer that would resolve it against a local placeholder.
-    yield slots.register(
+    yield slots.inject(FILE_TAB_TAB, () => slots.register(
       {
-        name: 'sidebar.right.pane.tab',
+        name: FILE_TAB_TAB,
         key: FILE_TAB_ID,
         inject: () => ({ address: undefined, bindings: face.bindings, read: face.read, note }),
       },
       RemoteFileTab,
-    )
+    ))
+    report({ installed: true, slots: [...plan.map(cell => cell.name), PANEL_SECTION, FILE_TAB_TAB] })
+    } catch (error) {
+    // A registration that throws takes the whole chain down and leaves the holes empty.
+    // Recording it is the difference between 'the Host says nothing' and 'the plugin
+    // refused', which is what a page or an e2e needs to tell apart.
+    report({ installed: false, slots: [], error: String(error) })
+    throw error
+    }
   }))
   // The tab TYPE registers on the host's own registry (a soft dependency: a client without
   // one still gets the flow and the panel, just no file tab).
