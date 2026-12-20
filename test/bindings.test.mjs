@@ -218,3 +218,23 @@ test('a corrupted document at startup is quarantined and reported, never overwri
   assert.equal(await readFile(index.corrupt, 'utf8'), 'not json at all')
   await assert.rejects(readFile(bindingsPath(home), 'utf8'), /ENOENT/, 'the damaged file was moved, not replaced by an empty one')
 })
+
+// @REQ-R2 @MP-2 -- the acceptance scenario for R2 asserts two facts this document owns:
+// the same host+root is one workspace, and there is no "currently active host" state to
+// disagree with. Both are checked against the bytes on disk, not against an in-memory map.
+test('one workspace per host+root, and no global active-host state on disk', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const first = await store.upsert({ host: 'hostA', root: '/data/proj' })
+  const again = await store.upsert({ host: 'hostA', root: '/data/proj/' })
+  assert.equal(again.id, first.id, 'the same host+root is the same workspace')
+  const text = await readFile(bindingsPath(home), 'utf8')
+  const doc = JSON.parse(text)
+  assert.deepEqual(Object.keys(doc.workspaces), [first.id])
+  for (const forbidden of ['activeHost', 'active_host', 'active', 'selected']) {
+    assert.equal(text.includes(JSON.stringify(forbidden)), false, `no ${forbidden} state is persisted`)
+  }
+  const other = await store.upsert({ host: 'hostA', root: '/data/other' })
+  assert.notEqual(other.id, first.id, 'a different root is a different workspace')
+})
+

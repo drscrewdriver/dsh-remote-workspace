@@ -1,14 +1,98 @@
 /**
- * dsh-remote-workspace — browser half (scaffold).
+ * dsh-remote-workspace -- browser half.
  *
- * Phase 1 registers nothing: the directory-flow slots and the explorer tab
- * arrive in Phase 3/5. The bundle is still emitted so the loader row can be
- * exercised, and the banner id must stay equal to the package name.
+ * Phase 3 entry surface: this package occupies the two directory-flow holes, so the
+ * sidebar and the workspace picker gain an "Add workspace" flow that starts at a host
+ * choice. The occupant lists the Host's SSH hosts and never preselects one; the directory
+ * step and the create submission arrive with the next tasks and reuse this same occupant.
+ *
+ * Registration rules worth naming:
+ *
+ *   1. `slots` is a hard dependency (a client without the slot registry has no holes to
+ *      fill); `remote` is soft -- it is read through `ctx.get` at call time, and a Host
+ *      that never mounts the namespace gets an in-page error instead of a crash.
+ *   2. Both registrations are installed inside one nested `slots.inject` chain, so a hole
+ *      declared later still receives the occupant and a half-installed set rolls back.
+ *   3. The rank is the plan's -100: the flow is an entry surface and must not shadow a
+ *      higher-priority occupant that a Host profile may have composed into the same cell.
  */
+import { createElement } from 'react'
+import { COPY, RemoteWorkspaceDirectoryFlow, type FlowCopy, type HostFace } from './directory-flow.tsx'
+import { FLOW_PRIORITY, FLOW_SLOTS, SLOT_ID, registrationPlan } from './flow-model.ts'
+
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
-export const SLOT_ID = 'dsh-remote-workspace'
+export { SLOT_ID }
 
-export function apply(): void {
-  /* no browser surface yet */
+/** Required client service: the hole registry. */
+export const inject = ['slots']
+
+/** The parts of a client context this half touches; structurally typed, never imported as a value. */
+interface ClientContext {
+  readonly slots?: SlotsService
+  readonly get?: (name: string) => unknown
+  readonly effect?: (body: () => void | (() => void), label?: string) => unknown
 }
+
+interface SlotsService {
+  inject: (name: string, factory: () => unknown) => unknown
+  register: (options: { name: string; priority?: number; inject?: () => unknown }, component: unknown) => unknown
+}
+
+/** The namespace the Host half mounts; its absence is a fact the page reports. */
+interface HostNamespace { readonly listHosts?: () => Promise<unknown> }
+
+/**
+ * Install the directory-flow occupant.
+ * @param ctx - client root context.
+ */
+export function apply(ctx: ClientContext): void {
+  const slots = ctx.slots
+  if (slots === undefined) return
+  const face = hostFace(ctx)
+  const injected = (): { face: HostFace; copy: FlowCopy } => ({ face, copy: copyFor(ctx) })
+  const plan = registrationPlan()
+  slots.inject(plan[0].name, () => slots.inject(plan[1].name, function* () {
+    for (const cell of plan) {
+      yield slots.register(
+        { name: cell.name, priority: cell.priority, inject: injected },
+        RemoteWorkspaceDirectoryFlow,
+      )
+    }
+  }))
+}
+
+/**
+ * The Host face. Resolution is postponed to the call: the namespace mounts with the host
+ * provider, which can arrive after this row. A missing bridge rejects with a sentence the
+ * page prints, never with an empty list that would read as "no hosts".
+ */
+function hostFace(ctx: ClientContext): HostFace {
+  return {
+    listHosts: async () => {
+      const namespace = hostNamespace(ctx)
+      if (namespace?.listHosts === undefined) {
+        throw new Error('remote workspace bridge is not mounted on this Host')
+      }
+      return namespace.listHosts()
+    },
+  }
+}
+
+/** The mounted host namespace, or undefined when this Host has none. */
+function hostNamespace(ctx: ClientContext): HostNamespace | undefined {
+  const remote = ctx.get?.('remote') as { readonly remoteWorkspace?: HostNamespace } | undefined
+  if (remote?.remoteWorkspace !== undefined) return remote.remoteWorkspace
+  const direct = ctx.get?.(SLOT_ID) as HostNamespace | undefined
+  return direct !== undefined && typeof direct === 'object' ? direct : undefined
+}
+
+/** Copy for the Host's language; a Host that names none gets English. */
+function copyFor(ctx: ClientContext): FlowCopy {
+  const locale = ctx.get?.('locale') as { readonly language?: string } | undefined
+  const language = locale?.language ?? (typeof navigator === 'undefined' ? '' : navigator.language)
+  return language.toLowerCase().startsWith('zh') ? COPY.zh : COPY.en
+}
+
+/** Kept for the loader: a row that exports nothing would be dropped as inert. */
+export const clientEntry = { PACKAGE_NAME, FLOW_SLOTS } as const
