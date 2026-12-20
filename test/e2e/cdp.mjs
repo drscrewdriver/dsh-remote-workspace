@@ -76,6 +76,29 @@ export async function openPage(port, url) {
       writeFileSync(path, Buffer.from(png.data, 'base64'));
       return path;
     },
+    /** Resize the viewport so a desktop layout is what the page renders. */
+    async viewport(width, height) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    },
+    /** The centre of the first node matching `expr` (a JS expression), or null. */
+    async centreOf(expr) {
+      const raw = await page.eval(
+        '(function(){const el=(' + expr + ');if(!el)return "";const r=el.getBoundingClientRect();'
+        + 'if(r.width===0&&r.height===0)return "";return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()'
+      ).catch(() => '');
+      return raw ? JSON.parse(raw) : null;
+    },
+    /**
+     * Click with REAL pointer input at a screen point. A synthetic
+     * `el.click()` skips pointerdown/pointerup, and menus gated on those
+     * never open: the e2e must press the mouse the way a person does.
+     */
+    async clickAt(x, y) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+      return true;
+    },
     async close() { try { ws.close(); } catch {} }
   };
   return page;
