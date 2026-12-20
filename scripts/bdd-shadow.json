@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 21,
-    "mirrors": 21,
-    "anchors": 120
+    "files": 22,
+    "mirrors": 22,
+    "anchors": 126
   },
   "mirrors": [
     {
@@ -73,6 +73,10 @@
     {
       "src": "src/index.ts",
       "mirror": "bdd/src/index.feature"
+    },
+    {
+      "src": "src/launcher-fence.ts",
+      "mirror": "bdd/src/launcher-fence.feature"
     },
     {
       "src": "src/path-policy.ts",
