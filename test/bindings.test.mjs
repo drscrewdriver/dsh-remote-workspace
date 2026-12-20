@@ -16,6 +16,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -89,7 +90,7 @@ test('a truncated file is an error naming the path, never an empty workspace set
   const store = new BindingStore({ dshHome: home })
   await assert.rejects(store.read(), (err) => err.code === 'bindings/corrupt' && err.path === bindingsPath(home))
   await writeFile(bindingsPath(home), '{"version":1,"workspaces":{"a":{"id":"a"}}}', 'utf8')
-  await assert.rejects(store.read(), (err) => err.code === 'bindings/schema')
+  await assert.rejects(store.read(), (err) => err.code === 'bindings/corrupt')
 })
 
 test('concurrent writes leave one parsable document and no temp file behind', async () => {
@@ -149,4 +150,71 @@ test('upsert never stores a secret it was handed', async () => {
   const b = await store.upsert({ host: 'box', root: '/data/x', password: 'hunter2' })
   assert.deepEqual(Object.keys(b), [...BINDING_FIELDS])
   assert.ok(!(await readFile(bindingsPath(home), 'utf8')).includes('hunter2'))
+})
+// ── task_19: damage is set aside, an error is not damage, startup rebuild reads ──
+
+test('a damaged document is moved aside as .corrupt-<ts>, and the bytes survive', async () => {
+  const home = await freshHome()
+  await mkdir(join(home, 'state', 'remote-workspaces'), { recursive: true })
+  const damaged = '{"version":1,"workspaces":{"a":'
+  await writeFile(bindingsPath(home), damaged, 'utf8')
+  const store = new BindingStore({ dshHome: home })
+  let seen
+  await assert.rejects(store.read(), (err) => { seen = err; return err.code === 'bindings/corrupt' })
+  assert.ok(seen.quarantined, 'the error names where the damaged bytes went')
+  assert.match(basename(seen.quarantined), /^bindings\.json\.corrupt-/)
+  assert.equal(await readFile(seen.quarantined, 'utf8'), damaged, 'the damaged bytes are kept, never cleared')
+  await assert.rejects(readFile(bindingsPath(home), 'utf8'), /ENOENT/)
+  await store.write({ version: 1, workspaces: {} })
+  assert.equal((await store.read()).version, 1, 'the next write starts a fresh document')
+  assert.equal(await readFile(seen.quarantined, 'utf8'), damaged, 'the quarantine is left alone')
+})
+
+test('an unreadable path is an io error, never a damage: nothing is moved aside', async () => {
+  const home = await freshHome()
+  await mkdir(bindingsPath(home), { recursive: true })
+  const store = new BindingStore({ dshHome: home })
+  await assert.rejects(store.read(), (err) => err.code === 'bindings/io' && !err.quarantined)
+  assert.deepEqual(await readdir(join(home, 'state', 'remote-workspaces')), ['bindings.json'])
+})
+
+test('twice-damaged store keeps both quarantines: a rename never overwrites one', async () => {
+  const home = await freshHome()
+  await mkdir(join(home, 'state', 'remote-workspaces'), { recursive: true })
+  const store = new BindingStore({ dshHome: home })
+  const names = []
+  for (const body of ['one', 'two']) {
+    await writeFile(bindingsPath(home), body, 'utf8')
+    await assert.rejects(store.read(), (err) => { names.push(basename(err.quarantined)); return true })
+  }
+  assert.equal(new Set(names).size, 2, 'two different names')
+  const kept = await Promise.all(names.map((n) => readFile(join(home, 'state', 'remote-workspaces', n), 'utf8')))
+  assert.deepEqual(kept.sort(), ['one', 'two'])
+})
+
+test('the startup index rebuilds from the document, reports missing placeholders, never writes it', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const a = await store.upsert({ host: 'box', root: '/data/a' })
+  const b = await store.upsert({ host: 'box', root: '/data/b' })
+  const before = await readFile(bindingsPath(home), 'utf8')
+  const index = await store.rebuildIndex()
+  assert.deepEqual(index.bindings.map((x) => x.id).sort(), [a.id, b.id].sort())
+  assert.deepEqual(index.missingPlaceholders.slice().sort(), [a.placeholder, b.placeholder].sort(), 'a missing placeholder is reported, not created')
+  assert.equal(index.corrupt, null)
+  assert.equal(await readFile(bindingsPath(home), 'utf8'), before, 'a read never rewrites the store')
+  await mkdir(a.placeholder, { recursive: true })
+  assert.deepEqual((await store.rebuildIndex()).missingPlaceholders, [b.placeholder])
+})
+
+test('a corrupted document at startup is quarantined and reported, never overwritten with an empty one', async () => {
+  const home = await freshHome()
+  await mkdir(join(home, 'state', 'remote-workspaces'), { recursive: true })
+  await writeFile(bindingsPath(home), 'not json at all', 'utf8')
+  const store = new BindingStore({ dshHome: home })
+  const index = await store.rebuildIndex()
+  assert.deepEqual(index.bindings, [])
+  assert.ok(index.corrupt, 'the report names the quarantined file')
+  assert.equal(await readFile(index.corrupt, 'utf8'), 'not json at all')
+  await assert.rejects(readFile(bindingsPath(home), 'utf8'), /ENOENT/, 'the damaged file was moved, not replaced by an empty one')
 })

@@ -18,7 +18,7 @@
  *      cannot both mint an id for the same host+root.
  */
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+import { chmod, mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 /** The six fields a binding carries. The list is the schema, and the assertion. */
@@ -45,11 +45,14 @@ export type BindingsErrorCode = 'bindings/schema' | 'bindings/corrupt' | 'bindin
 export class BindingsError extends Error {
   readonly code: BindingsErrorCode
   readonly path: string | undefined
-  constructor(code: BindingsErrorCode, message: string, path?: string) {
+  /** Where a damaged document was moved; absent when nothing was moved. */
+  readonly quarantined: string | undefined
+  constructor(code: BindingsErrorCode, message: string, path?: string, quarantined?: string) {
     super(message)
     this.name = 'BindingsError'
     this.code = code
     this.path = path
+    this.quarantined = quarantined
   }
 }
 
@@ -72,6 +75,33 @@ export function bindingsPath(dshHome: string): string {
 /** The placeholder directory a workspace id owns: `$DSH_HOME/remote-workspaces/<id>/root`. */
 export function placeholderOf(dshHome: string, id: string): string {
   return join(dshHome, 'remote-workspaces', id, 'root')
+}
+
+/** Add the token task_19 asks for to the last path segment, never to a directory. */
+function stampSuffix(attempt: number): string {
+  const iso = new Date().toISOString().replace(/[:.]/g, '-')
+  return `corrupt-${iso}` + (attempt === 0 ? '' : `-${attempt}`)
+}
+
+/** `<file>.corrupt-<ts>`, the path a damaged document is moved to. */
+export function corruptPath(file: string, attempt = 0): string {
+  return `${file}.${stampSuffix(attempt)}`
+}
+
+/** What a startup rebuild found: the bindings, what is missing on disk, what was damaged. */
+export interface BindingIndex {
+  readonly bindings: readonly Binding[]
+  readonly missingPlaceholders: readonly string[]
+  /** The quarantine path when the document was damaged; `null` when it was read. */
+  readonly corrupt: string | null
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -162,15 +192,24 @@ export class BindingStore {
       throw new BindingsError('bindings/io', `cannot read ${path}: ${(error as Error).message}`, path)
     }
     if (text.trim() === '') {
-      throw new BindingsError('bindings/corrupt', `the bindings file is empty, which only a truncated write leaves: ${path}`, path)
+      throw await this.damaged(path, 'the bindings file is empty, which only a truncated write leaves')
     }
     let parsed: unknown
     try {
       parsed = JSON.parse(text)
     } catch (error) {
-      throw new BindingsError('bindings/corrupt', `the bindings file is not valid JSON (${(error as Error).message}): ${path}`, path)
+      throw await this.damaged(path, `the bindings file is not valid JSON (${(error as Error).message})`)
     }
-    return validateDocument(parsed, path)
+    try {
+      return validateDocument(parsed, path)
+    } catch (error) {
+      // A document on disk that fails the schema is damage, not a caller's mistake:
+      // the write path validates before it persists, so nothing valid was ever here.
+      if (error instanceof BindingsError && error.code === 'bindings/schema') {
+        throw await this.damaged(path, error.message)
+      }
+      throw error
+    }
   }
 
   async list(): Promise<Binding[]> {
@@ -227,6 +266,51 @@ export class BindingStore {
       await this.persist({ version: 1, workspaces: next })
       return true
     })
+  }
+
+  /**
+   * Move a damaged document aside, then report it. Nothing is cleared in place,
+   * and an existing quarantine is never overwritten by a second one.
+   */
+  private async damaged(file: string, message: string): Promise<BindingsError> {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const candidate = corruptPath(file, attempt)
+      try {
+        await stat(candidate)
+        continue
+      } catch {
+        try {
+          await rename(file, candidate)
+          return new BindingsError('bindings/corrupt', `${message} (moved aside to ${candidate})`, file, candidate)
+        } catch (error) {
+          return new BindingsError('bindings/corrupt', `${message} (could not move it aside: ${(error as Error).message})`, file)
+        }
+      }
+    }
+    return new BindingsError('bindings/corrupt', message, file)
+  }
+
+  /**
+   * Read the document for startup: what exists, what is missing, what was damaged.
+   * A read never writes the store (the document is not repaired, not re-created),
+   * and a damaged document is quarantined rather than replaced by an empty one.
+   */
+  async rebuildIndex(): Promise<BindingIndex> {
+    let document: BindingDocument
+    try {
+      document = await this.read()
+    } catch (error) {
+      if (error instanceof BindingsError && error.code === 'bindings/corrupt') {
+        return { bindings: [], missingPlaceholders: [], corrupt: error.quarantined ?? null }
+      }
+      throw error
+    }
+    const bindings = Object.values(document.workspaces)
+    const missingPlaceholders: string[] = []
+    for (const binding of bindings) {
+      if (!(await isDirectory(binding.placeholder))) missingPlaceholders.push(binding.placeholder)
+    }
+    return { bindings, missingPlaceholders, corrupt: null }
   }
 
   /** One mutation at a time per store: the id mint cannot race itself. */

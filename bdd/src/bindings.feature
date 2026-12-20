@@ -5,7 +5,7 @@
 # @bdd-anchor: BindingDocument
 # @bdd-anchor: BindingsErrorCode
 # @bdd-anchor: BindingsError
-# @bdd-hash: 16e32130b460
+# @bdd-hash: 30df29a3b791
 
 Feature: bindings
   作为本仓维护者
