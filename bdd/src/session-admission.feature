@@ -5,7 +5,7 @@
 # @bdd-anchor: AdmissionOutcome
 # @bdd-anchor: AdmissionStats
 # @bdd-anchor: Admission
-# @bdd-hash: 3eb8d5d4be94
+# @bdd-hash: 3de7c304e574
 
 Feature: session-admission
   作为本仓维护者

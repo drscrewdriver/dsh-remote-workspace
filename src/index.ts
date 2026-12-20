@@ -94,6 +94,8 @@ export function attachAdmission(ctx: Context): void {
     })
     const admission = createAdmission({
       match: (cwd) => snapshot.match(cwd),
+      // The snapshot is the authority: a workspace removed a moment ago is gone here too.
+      knownWorkspaceIds: () => snapshot.workspaceIds(),
       selectionOf: (id) => execHosts.selectionOf?.(sessionById.get(id) ?? id),
       select: async (id, target) => {
         const session = sessionById.get(id)

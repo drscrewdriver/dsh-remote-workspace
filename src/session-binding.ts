@@ -33,16 +33,23 @@ export interface SessionBindingOptions {
 
 export interface SessionBindingIndex {
   readonly size: number
+  /** The workspace ids this snapshot knows; a selection outside it names a removed host. */
+  workspaceIds(): readonly string[]
   /** The binding whose placeholder contains `cwd`, or null when it runs locally. */
   match(cwd: unknown, options?: SessionBindingOptions): SessionBindingTarget | null
 }
 
-export type BindAction = 'bind' | 'skip' | 'none'
+export type BindAction = 'bind' | 'skip' | 'none' | 'reject'
+
+/** `workspace-gone` is the one rejection the decision itself can name. */
+export type BindRejectCode = 'workspace-gone'
 
 export interface BindDecision {
   readonly action: BindAction
   readonly bindingId: string | null
   readonly reason: string
+  /** Set only when the action is `reject`. */
+  readonly code?: BindRejectCode
 }
 
 /**
@@ -120,6 +127,9 @@ export function createSessionBindingIndex(
   }
   return {
     size: rows.length,
+    workspaceIds(): readonly string[] {
+      return rows.map((row) => row.id)
+    },
     match(cwd: unknown, perQuestion: SessionBindingOptions = {}): SessionBindingTarget | null {
       const folded = normalizeRemoteCwd(cwd, {
         realpath: perQuestion.realpath ?? options.realpath,
@@ -167,6 +177,8 @@ export function selectionWorkspaceId(selection: unknown): string | null {
 export function decideBind(input: {
   readonly binding?: SessionBindingTarget | null
   readonly selection?: unknown
+  /** The workspace ids that still exist. Absent: the older, narrower answer (rebind). */
+  readonly knownIds?: readonly string[] | ReadonlySet<string>
 }): BindDecision {
   const binding = input.binding ?? null
   if (binding === null) {
@@ -176,6 +188,30 @@ export function decideBind(input: {
   if (held === binding.id) {
     return { action: 'skip', bindingId: binding.id, reason: 'the session already holds this workspace' }
   }
+  if (held !== null && holdsKnown(input.knownIds, held) === false) {
+    // The session points at a workspace whose host is gone. Rebinding it to the cwd's
+    // workspace would move a resumed session onto another host: refuse instead.
+    return {
+      action: 'reject',
+      bindingId: held,
+      code: 'workspace-gone',
+      reason:
+        `the session holds workspace \`${held}\`, which no longer exists (its host was removed)`
+        + ' -- re-add that host, or start a new session in the workspace you want; no rebind is attempted',
+    }
+  }
   const why = held === null ? 'the session holds no workspace' : `the session holds \`${held}\``
   return { action: 'bind', bindingId: binding.id, reason: `the cwd is under this workspace and ${why}` }
+}
+
+/**
+ * Whether the id set still carries a workspace id.
+ * @param known - the live ids, or undefined when the caller does not have them.
+ * @param id - the id the session's selection names.
+ * @returns true / false, or null when there is no set to consult (counts as unknown).
+ */
+function holdsKnown(known: readonly string[] | ReadonlySet<string> | undefined, id: string): boolean | null {
+  if (known === undefined) return null
+  if (Array.isArray(known)) return known.includes(id)
+  return (known as ReadonlySet<string>).has(id)
 }

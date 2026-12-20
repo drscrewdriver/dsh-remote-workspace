@@ -3,9 +3,9 @@
 # @bdd-anchor: SessionBindingOptions
 # @bdd-anchor: SessionBindingIndex
 # @bdd-anchor: BindAction
+# @bdd-anchor: BindRejectCode
 # @bdd-anchor: BindDecision
-# @bdd-anchor: normalizeRemoteCwd
-# @bdd-hash: b835933edda0
+# @bdd-hash: 76c84cee2f96
 
 Feature: session-binding
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: session-binding
 
   Scenario: 【现状】session-binding 的导出面与锚点一致
     Given 源码文件 "src/session-binding.ts" 存在于当前工作树
-    And 其导出面包含 `SessionBindingTarget`、`SessionBindingOptions`、`SessionBindingIndex`、`BindAction`、`BindDecision`、`normalizeRemoteCwd`
+    And 其导出面包含 `SessionBindingTarget`、`SessionBindingOptions`、`SessionBindingIndex`、`BindAction`、`BindRejectCode`、`BindDecision`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/session-binding.feature 的锚点与源码导出一一对应
 

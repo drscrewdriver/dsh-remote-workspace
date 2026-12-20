@@ -33,13 +33,15 @@ export interface AdmissionPorts {
   readonly match: (cwd: unknown) => SessionBindingTarget | null
   /** The workspace id the session currently holds, if any. */
   readonly selectionOf: (sessionId: string) => unknown
+  /** The workspace ids that still exist; a selection outside it names a removed host. */
+  readonly knownWorkspaceIds?: () => readonly string[] | ReadonlySet<string>
   /** Ask the host to select the binding's host+root for this session. */
   readonly select: (sessionId: string, target: SessionBindingTarget) => SelectOutcome | void | Promise<SelectOutcome | void>
   /** Whether the session still exists; absent means "assume it does". */
   readonly isLive?: (sessionId: string) => boolean
 }
 
-export type AdmissionAction = 'none' | 'skip' | 'bind'
+export type AdmissionAction = 'none' | 'skip' | 'bind' | 'reject'
 
 /** One answer to "may this step run?". `dropped` marks a reply that came too late. */
 export interface AdmissionOutcome {
@@ -49,6 +51,8 @@ export interface AdmissionOutcome {
   readonly reason: string
   readonly error?: string
   readonly dropped?: boolean
+  /** Set only when the action is `reject`; a machine-readable cause. */
+  readonly code?: 'workspace-gone'
 }
 
 export interface AdmissionStats {
@@ -148,7 +152,18 @@ export function createAdmission(ports: AdmissionPorts): Admission {
         return { action: 'none', bindingId: null, ok: true, reason: 'the session names no directory: it runs locally' }
       }
       const binding = ports.match(cwd)
-      const decision = decideBind({ binding, selection: binding === null ? undefined : ports.selectionOf(id) })
+      const knownIds = ports.knownWorkspaceIds?.()
+      const decision = decideBind({
+        binding,
+        selection: binding === null ? undefined : ports.selectionOf(id),
+        knownIds,
+      })
+      if (decision.action === 'reject') {
+        // A session pointing at a removed host stops here: rebinding would move it.
+        stats.rejected += 1
+        lastFailure = decision.reason
+        return { action: 'reject', bindingId: decision.bindingId, ok: false, code: decision.code, reason: decision.reason }
+      }
       if (decision.action === 'none') {
         return { action: 'none', bindingId: null, ok: true, reason: decision.reason }
       }
