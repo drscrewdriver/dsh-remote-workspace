@@ -15,12 +15,15 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { BindingStore } from './bindings.ts'
+import { browse } from './browse.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
 import { listHosts, type HostServiceLike } from './hosts.ts'
 import { registerRemoteRoutes, type WebServerLike } from './remote-routes.ts'
 import { createAdmission } from './session-admission.ts'
 import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
+import { createSshFilesAdapter } from './ssh-files.ts'
+import { createSshRunner, isUsableHost } from './transport.ts'
 import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
 import { createWorkspaces, type WorkspaceRegistryLike } from './workspaces.ts'
 
@@ -39,6 +42,9 @@ export const name = 'remote-workspace'
 export const inject: string[] = []
 
 const DSH_HOME_ENV = 'DSH_HOME'
+
+/** One remote listing may spend this long before the bridge answers `cancelled`. */
+const SSH_RUN_TIMEOUT_MS = 15_000
 
 /**
  * The harness home: `$DSH_HOME` when it names a path, else `~/.dsh`.
@@ -162,20 +168,26 @@ export function attachRemoteApi(ctx: Context): void {
   const host = ctx as unknown as BridgeHost
   if (typeof host.inject !== 'function') return
   host.inject(['webServer'], (scoped) => {
+    const runner = createSshRunner()
     const handle = registerRemoteRoutes(scoped.webServer as WebServerLike | undefined, {
       hosts: () => {
         const family = detectFamily(host).family
         const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts') ?? host.get?.('environment')) as HostServiceLike | undefined
         return listHosts(service, family).hosts.map((entry) => entry.name)
       },
-      // Phase 5 owns the files adapter; until then the route says so instead of an empty list.
-      browse: async (request) => ({
-        ok: false as const,
-        host: request.host,
-        ...(request.path === undefined ? {} : { path: request.path }),
-        code: 'unavailable' as const,
-        message: 'this Host has no files adapter yet (Phase 5)',
-      }),
+      // Phase 5: the files adapter is ours (findings §6 -- the Host has no file face).
+      // It is built on the user's own ssh, so a host the picker offered is a host this
+      // side can really list; an unusable name answers `unknown-host` instead of spawning.
+      browse: async (request) =>
+        browse(
+          (candidate) => (isUsableHost(candidate) ? createSshFilesAdapter(candidate, { runner, timeoutMs: SSH_RUN_TIMEOUT_MS }) : null),
+          {
+            host: request.host,
+            ...(request.path === undefined ? {} : { path: request.path }),
+            ...(request.signal === undefined ? {} : { signal: request.signal }),
+          },
+          { timeoutMs: SSH_RUN_TIMEOUT_MS },
+        ),
       // The Session panel asks who owns ONE session. The Host's own selection answers:
       // a binding that was never selected is not a claim, so nothing is inferred.
       bindings: async (sessionId) => {
