@@ -10,6 +10,7 @@
  * back. A mismatch is `conflict`, never a silent overwrite.
  */
 import { createRootPolicy, resolveUnderRoot, type RootPolicy } from './path-policy.ts'
+import { clampLimit, parseSearchOutput, queryRefusal, type SearchHit } from './ssh-search.ts'
 import { gateFailure, openGate } from './remote-gate.ts'
 
 export type FilesCode =
@@ -46,6 +47,12 @@ export interface RawFileView {
 /** The adapter shape the files face needs: one stat-tagged read, one guarded write. */
 export interface FilesAdapter {
   readonly read?: (path: string, options?: { readonly signal?: AbortSignal }) => Promise<unknown>
+  /** Search one directory on the far side; absent leaves search as a capability wall. */
+  readonly search?: (
+    path: string,
+    query: string,
+    options?: { readonly signal?: AbortSignal; readonly limit?: number },
+  ) => Promise<unknown>
   readonly write?: (
     path: string,
     bytes: Uint8Array,
@@ -62,6 +69,15 @@ export interface FileReadOk {
   readonly eol: Eol
   readonly bom: boolean
   readonly size: number
+}
+
+export interface FileSearchOk {
+  readonly ok: true
+  readonly host: string
+  readonly path: string
+  readonly query: string
+  readonly hits: readonly SearchHit[]
+  readonly truncated: boolean
 }
 
 export interface FileWriteOk {
@@ -82,6 +98,7 @@ export interface FilesFail {
 
 export type FileReadResult = FileReadOk | FilesFail
 export type FileWriteResult = FileWriteOk | FilesFail
+export type FileSearchResult = FileSearchOk | FilesFail
 
 export interface ReadRequest {
   readonly host: string
@@ -366,4 +383,96 @@ async function writeFileCore(adapter: FilesAdapter, request: WriteRequest): Prom
 /** A path a caller may echo in a message: one component, no control characters. */
 export function isSafeDisplayName(raw: unknown): raw is string {
   return typeof raw === 'string' && raw !== '' && !CONTROL.test(raw) && !raw.includes('/') && !raw.includes('\\')
+}
+/** One search request: the binding's root, the directory to search under, and the query. */
+export interface SearchRequest {
+  readonly host: string
+  readonly root: string
+  readonly path: string
+  readonly query: string
+  readonly limit?: number
+  readonly signal?: AbortSignal
+  readonly timeoutMs?: number
+  readonly policy?: RootPolicy
+}
+
+/**
+ * Search one bound directory. Same order as a read: host, capability, query, containment,
+ * cancel, one host call, then shape. Nothing here retries and nothing here reads a whole
+ * tree: the far side runs rg with its own ceiling, and this side caps the answer again.
+ */
+export async function searchFiles(adapter: FilesAdapter, request: SearchRequest): Promise<FileSearchResult> {
+  const timeoutMs = request.timeoutMs
+  if (timeoutMs === undefined) return searchFilesCore(adapter, request)
+  if (request.signal?.aborted === true) return searchFilesCore(adapter, request)
+  const gate = openGate({ signal: request.signal, timeoutMs })
+  try {
+    const result = await searchFilesCore(adapter, { ...request, signal: gate.signal })
+    if (result.ok === false && result.code === 'cancelled') {
+      const failure = gateFailure(gate.end(), 'search', timeoutMs)
+      return { ...result, code: failure.code, message: failure.message }
+    }
+    return result
+  } finally {
+    gate.dispose()
+  }
+}
+
+/** A hit as this face trusts it: one relative path, one line number, one short line. */
+function hitOf(item: unknown): SearchHit | null {
+  if (item === null || typeof item !== 'object') return null
+  const view = item as { readonly path?: unknown; readonly line?: unknown; readonly text?: unknown }
+  const path = view.path
+  if (typeof path !== 'string' || path === '' || path.startsWith('/') || CONTROL.test(path)) return null
+  const line = view.line
+  if (typeof line !== 'number' || !Number.isInteger(line) || line < 1) return null
+  const text = view.text
+  if (typeof text !== 'string') return null
+  return { path, line, text: text.slice(0, 400) }
+}
+
+async function searchFilesCore(adapter: FilesAdapter, request: SearchRequest): Promise<FileSearchResult> {
+  const host = request.host
+  if (typeof host !== 'string' || host.trim() === '') {
+    return fail(String(host), 'unknown-host', 'a host name is required')
+  }
+  if (adapter == null || typeof adapter.search !== 'function') {
+    return fail(host, 'unsupported-host', `the host ${host} has no search service here`)
+  }
+  const refusal = queryRefusal(request.query)
+  if (refusal !== null) return fail(host, 'refused', `the query cannot be sent: ${refusal}`, request.path)
+  const resolved = resolvePath(host, request.root, request.path, request.policy)
+  if (resolved.ok !== true) return resolved
+  const path = resolved.path
+  if (isAborted(request.signal)) {
+    return fail(host, 'cancelled', 'the search was cancelled before it started', path)
+  }
+  const limit = clampLimit(request.limit)
+
+  let raw: unknown
+  try {
+    raw = await adapter.search(path, request.query.trim(), {
+      limit,
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
+    })
+  } catch (error) {
+    return fail(host, codeOf(error), messageOf(error), path)
+  }
+  if (isAborted(request.signal)) {
+    return fail(host, 'cancelled', 'the search was cancelled while the host was answering', path)
+  }
+  if (raw === null || typeof raw !== 'object') {
+    return fail(host, 'unavailable', 'the host returned no search answer', path)
+  }
+  const view = raw as { readonly hits?: unknown; readonly truncated?: unknown }
+  if (!Array.isArray(view.hits)) {
+    return fail(host, 'unavailable', 'the host returned no hit list', path)
+  }
+  const hits: SearchHit[] = []
+  for (const item of view.hits) {
+    if (hits.length >= limit) break
+    const hit = hitOf(item)
+    if (hit !== null) hits.push(hit)
+  }
+  return { ok: true, host, path, query: request.query.trim(), hits, truncated: view.truncated === true }
 }

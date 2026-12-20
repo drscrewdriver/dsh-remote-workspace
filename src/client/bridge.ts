@@ -45,6 +45,8 @@ export interface BridgeFace {
   readonly read?: (sessionId: string, path: string) => Promise<unknown>
   /** Save under the version that was read; a conflict throws with the other side attached. */
   readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
+  /** Search under one bound directory; the query is data, never a command. */
+  readonly search?: (sessionId: string, path: string, query: string, limit?: number) => Promise<unknown>
 }
 
 /** One failure the page can name. `code` is the Host's code when it gave one. */
@@ -110,5 +112,7 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
     bindings: (sessionId) => call('bindings', sessionId === undefined ? {} : { sessionId }),
     read: (sessionId, path) => call('read', { sessionId, path }),
     write: (sessionId, path, text, version) => call('write', { sessionId, path, text, version }),
+    search: (sessionId, path, query, limit) =>
+      call('search', { sessionId, path, query, ...(limit === undefined ? {} : { limit }) }),
   }
 }

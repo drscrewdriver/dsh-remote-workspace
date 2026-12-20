@@ -29,7 +29,32 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
   // The closed set is the contract: growing it is a deliberate edit, not a drift.
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write'])
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search'])
+})
+
+test('search: the session names the tree, and an absent face is a capability wall', async () => {
+  const seen = []
+  const value = {
+    hosts: () => [],
+    browse: async () => ({ ok: true, entries: [] }),
+    search: async (input) => {
+      seen.push(input)
+      return { ok: true, hits: [], truncated: false }
+    },
+  }
+  const reply = await handleRemoteApi({ op: 'search', sessionId: 's1', path: '/data/proj', query: 'needle', limit: 5 }, value)
+  assert.equal(reply.ok, true)
+  assert.deepEqual(seen[0], { sessionId: 's1', path: '/data/proj', query: 'needle', limit: 5 })
+  const missing = await handleRemoteApi(
+    { op: 'search', sessionId: 's1', path: '/d', query: 'x' },
+    { hosts: () => [], browse: async () => ({ ok: true, entries: [] }) },
+  )
+  assert.equal(missing.code, 'capability')
+  const noQuery = await handleRemoteApi({ op: 'search', sessionId: 's1', path: '/d' }, value)
+  assert.equal(noQuery.code, 'bad-request')
+  const noSession = await handleRemoteApi({ op: 'search', path: '/d', query: 'x' }, value)
+  assert.equal(noSession.code, 'bad-request')
+  assert.equal(seen.length, 1)
 })
 
 test('a body that is not an object is refused, and so is a missing op', async () => {

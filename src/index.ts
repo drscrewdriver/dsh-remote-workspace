@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { BindingStore } from './bindings.ts'
 import { browse } from './browse.ts'
-import { readFile, writeFile } from './files.ts'
+import { readFile, searchFiles, writeFile } from './files.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
 import { listHosts, type HostServiceLike } from './hosts.ts'
@@ -250,6 +250,27 @@ export function attachRemoteApi(ctx: Context): void {
           path: request.path,
           text: request.text,
           version: request.version,
+          timeoutMs: SSH_RUN_TIMEOUT_MS,
+          ...(request.signal === undefined ? {} : { signal: request.signal }),
+        })
+      },
+      // A search names the SESSION too, so the same claim that bounded a read bounds the
+      // tree it walks; the query never reaches a shell as text.
+      search: async (request) => {
+        const claim = claimOf(request.sessionId)
+        if (claim === null) {
+          return { ok: false, host: request.sessionId, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        }
+        const adapter = adapterFor(claim.host)
+        if (adapter === null) {
+          return { ok: false, host: claim.host, code: 'unknown-host', message: `\`${claim.host}\` is not a host this side may reach` }
+        }
+        return searchFiles(adapter, {
+          host: claim.host,
+          root: claim.root,
+          path: request.path,
+          query: request.query,
+          ...(request.limit === undefined ? {} : { limit: request.limit }),
           timeoutMs: SSH_RUN_TIMEOUT_MS,
           ...(request.signal === undefined ? {} : { signal: request.signal }),
         })

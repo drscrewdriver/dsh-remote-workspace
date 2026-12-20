@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 33,
-    "mirrors": 33,
-    "anchors": 188
+    "files": 34,
+    "mirrors": 34,
+    "anchors": 194
   },
   "mirrors": [
     {
@@ -137,6 +137,10 @@
     {
       "src": "src/ssh-files.ts",
       "mirror": "bdd/src/ssh-files.feature"
+    },
+    {
+      "src": "src/ssh-search.ts",
+      "mirror": "bdd/src/ssh-search.feature"
     },
     {
       "src": "src/transport.ts",

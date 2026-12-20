@@ -5,7 +5,7 @@
 # @bdd-anchor: WRITE_SCRIPT
 # @bdd-anchor: firstLine
 # @bdd-anchor: parseListing
-# @bdd-hash: 56f52ae348b3
+# @bdd-hash: 66c6c10b2e9f
 
 Feature: ssh-files
   作为本仓维护者

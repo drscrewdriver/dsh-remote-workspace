@@ -5,7 +5,7 @@
 # @bdd-anchor: BridgeFace
 # @bdd-anchor: BridgeError
 # @bdd-anchor: createHttpFace
-# @bdd-hash: a00c84c6d3e0
+# @bdd-hash: 3726d88ecc87
 
 Feature: client/bridge
   作为本仓维护者

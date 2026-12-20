@@ -5,7 +5,7 @@
 # @bdd-anchor: inject
 # @bdd-anchor: resolveDshHome
 # @bdd-anchor: attachAdmission
-# @bdd-hash: e5e7f5aaf1ec
+# @bdd-hash: fa037d2d0dd9
 
 Feature: index
   作为本仓维护者

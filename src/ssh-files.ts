@@ -11,6 +11,7 @@
  */
 import { Buffer } from 'node:buffer'
 import type { BrowseAdapter, RawEntry } from './browse.ts'
+import { clampLimit, parseSearchOutput, queryRefusal, SEARCH_SCRIPT, EXIT_SEARCH_CD, EXIT_SEARCH_NO_RG } from './ssh-search.ts'
 import { createSshRunner, type RemoteRunner, type RunResult } from './transport.ts'
 
 /** Listing one directory: type<TAB>name per child, and a typed exit for the wall. */
@@ -133,6 +134,12 @@ export type SshFilesAdapter = BrowseAdapter & {
     bytes: Uint8Array,
     options: { readonly version: string; readonly signal?: AbortSignal },
   ) => Promise<unknown>
+  /** Search under one directory: the same rg semantics a local search shows. */
+  readonly search: (
+    path: string,
+    query: string,
+    options?: { readonly signal?: AbortSignal; readonly limit?: number },
+  ) => Promise<unknown>
 }
 
 export function createSshFilesAdapter(host: string, options: SshFilesOptions = {}): SshFilesAdapter {
@@ -208,6 +215,27 @@ export function createSshFilesAdapter(host: string, options: SshFilesOptions = {
       const version = result.stdout.trim()
       if (version === '') throw wall('unavailable', 'the host saved the bytes but returned no version')
       return { version }
+    },
+    // A search names the directory and the query as two argv, never as script text: a
+    // query with a dash or a quote stays data and cannot become a remote command.
+    search: async (path, query, searchOptions = {}): Promise<unknown> => {
+      const refusal = queryRefusal(query)
+      if (refusal !== null) throw wall('refused', `the query is not shippable: ${refusal}`)
+      const limit = clampLimit(searchOptions.limit)
+      const result = await runner({
+        host,
+        script: SEARCH_SCRIPT,
+        args: [path, query.trim(), String(limit)],
+        ...(searchOptions.signal === undefined ? {} : { signal: searchOptions.signal }),
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      })
+      if (cancelledOf(result)) throw wall('cancelled', 'the search was cancelled')
+      if (result.code === EXIT_SEARCH_CD) {
+        throw wall('ENOENT', firstLine(result.stderr) || 'the remote directory could not be entered')
+      }
+      if (result.code === EXIT_SEARCH_NO_RG) throw wall('unavailable', 'the host has no `rg` to search with')
+      if (result.code !== 0) throw wall('unavailable', firstLine(result.stderr) || 'ssh exited ' + result.code)
+      return parseSearchOutput(result.stdout, limit)
     },
   }
 }

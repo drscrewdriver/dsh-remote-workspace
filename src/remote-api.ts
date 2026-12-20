@@ -17,7 +17,7 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
@@ -48,6 +48,14 @@ export interface RemoteApiDeps {
   readonly bindings?: (sessionId?: string) => Promise<unknown>
   /** Read one bound file; the session, not the page, names the workspace it lives in. */
   readonly read?: (input: { readonly sessionId: string; readonly path: string; readonly signal?: AbortSignal }) => Promise<unknown>
+  /** Search one bound directory; the query travels as data, never as script text. */
+  readonly search?: (input: {
+    readonly sessionId: string
+    readonly path: string
+    readonly query: string
+    readonly limit?: number
+    readonly signal?: AbortSignal
+  }) => Promise<unknown>
   /** Save one bound file under the version the caller read; a mismatch is `conflict`. */
   readonly write?: (input: {
     readonly sessionId: string
@@ -124,6 +132,40 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
       const message = error instanceof Error ? error.message : String(error)
       return { ok: false, op: known, code, message }
     }
+  }
+  if (known === 'search') {
+    // Same discipline as read: the SESSION names the workspace, and the query is data.
+    const sessionId = body.sessionId
+    if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'search needs the session it acts for' }
+    }
+    const path = body.path
+    if (typeof path !== 'string' || path.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'search needs a directory to search under' }
+    }
+    const query = body.query
+    if (typeof query !== 'string' || query.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'search needs a query' }
+    }
+    const limit = body.limit
+    if (limit !== undefined && (typeof limit !== 'number' || !Number.isFinite(limit))) {
+      return { ok: false, op: known, code: 'bad-request', message: 'limit must be a number when present' }
+    }
+    const search = deps.search
+    if (search === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host cannot search a bound workspace' }
+    }
+    const signal = body.signal instanceof AbortSignal ? body.signal : undefined
+    return envelopeOf(
+      known,
+      await search({
+        sessionId,
+        path,
+        query,
+        ...(limit === undefined ? {} : { limit }),
+        ...(signal === undefined ? {} : { signal }),
+      }),
+    )
   }
   if (known === 'read' || known === 'write') {
     // The SESSION names the workspace, never a root the page sends: a page that could
