@@ -9,11 +9,15 @@
     ".tsx"
   ],
   "expect": {
-    "files": 8,
-    "mirrors": 8,
-    "anchors": 41
+    "files": 9,
+    "mirrors": 9,
+    "anchors": 47
   },
   "mirrors": [
+    {
+      "src": "src/bindings.ts",
+      "mirror": "bdd/src/bindings.feature"
+    },
     {
       "src": "src/browse.ts",
       "mirror": "bdd/src/browse.feature"

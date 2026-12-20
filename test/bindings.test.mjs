@@ -1,0 +1,152 @@
+// bindings.test.mjs -- the one document that says which remote workspaces exist.
+//
+// Six rules from the plan, each with a way to fail loudly:
+//
+//   1. Every binding carries exactly its six fields -- no secret, no `active` marker,
+//      nothing a later version would silently carry forward.
+//   2. A missing file is the first run (an empty v1 document), never an error.
+//   3. A file that does not parse, does not validate, or was truncated is an error
+//      naming the path. It is never read as "no workspaces".
+//   4. Writes are tmp+rename, so a reader never sees half a document and a concurrent
+//      pair of writes still leaves one parsable file with no temp file behind.
+//   5. The file is 0600 and its directory 0700 (POSIX; Windows has no mode bits to
+//      assert, so the check is skipped there -- the code still passes the modes).
+//   6. upsert is idempotent on host+root (trailing slash included): asking twice
+//      returns the same binding and writes once; a different root is a new workspace.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  BindingStore,
+  BINDING_FIELDS,
+  bindingsPath,
+  placeholderOf,
+  validateDocument,
+} from '../src/bindings.ts'
+
+const isWindows = process.platform === 'win32'
+
+async function freshHome() {
+  return mkdtemp(join(tmpdir(), 'rw-bindings-'))
+}
+
+function binding(home, id, extra = {}) {
+  return {
+    id,
+    host: 'build-box',
+    root: '/data/proj',
+    title: 'proj',
+    placeholder: placeholderOf(home, id),
+    createdAt: '2026-01-01T00:00:00.000Z',
+    ...extra,
+  }
+}
+
+test('the document and the placeholder live under DSH_HOME, one placeholder per id', () => {
+  assert.equal(bindingsPath('/home/u'), join('/home/u', 'state', 'remote-workspaces', 'bindings.json'))
+  assert.equal(placeholderOf('/home/u', 'abc'), join('/home/u', 'remote-workspaces', 'abc', 'root'))
+})
+
+test('a binding carries exactly six fields: no secret, no active marker', () => {
+  assert.deepEqual([...BINDING_FIELDS], ['id', 'host', 'root', 'title', 'placeholder', 'createdAt'])
+})
+
+test('an absent file is the first run, not an error', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  assert.deepEqual(await store.read(), { version: 1, workspaces: {} })
+  assert.deepEqual(await store.list(), [])
+})
+
+test('write then read round-trips, and the file and directory are private', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const b = binding(home, 'abc')
+  await store.write({ version: 1, workspaces: { abc: b } })
+  assert.deepEqual(await store.read(), { version: 1, workspaces: { abc: b } })
+  assert.deepEqual(await store.list(), [b])
+  if (!isWindows) {
+    assert.equal((await stat(bindingsPath(home))).mode & 0o777, 0o600)
+    assert.equal((await stat(join(home, 'state', 'remote-workspaces'))).mode & 0o777, 0o700)
+  }
+})
+
+test('an unknown field at either level is a schema error that names it', () => {
+  assert.throws(() => validateDocument({ version: 1, workspaces: {}, extra: true }), /extra/)
+  assert.throws(() => validateDocument({ version: 2, workspaces: {} }), /version/)
+  const home = '/home/u'
+  assert.throws(() => validateDocument({ version: 1, workspaces: { a: binding(home, 'a', { password: 'x' }) } }), /password/)
+  assert.throws(() => validateDocument({ version: 1, workspaces: { a: { id: 'a' } } }), /host|root|placeholder/)
+  assert.throws(() => validateDocument(null), /object/)
+})
+
+test('a truncated file is an error naming the path, never an empty workspace set', async () => {
+  const home = await freshHome()
+  await mkdir(join(home, 'state', 'remote-workspaces'), { recursive: true })
+  await writeFile(bindingsPath(home), '{"version":1,"workspaces":{"a":', 'utf8')
+  const store = new BindingStore({ dshHome: home })
+  await assert.rejects(store.read(), (err) => err.code === 'bindings/corrupt' && err.path === bindingsPath(home))
+  await writeFile(bindingsPath(home), '{"version":1,"workspaces":{"a":{"id":"a"}}}', 'utf8')
+  await assert.rejects(store.read(), (err) => err.code === 'bindings/schema')
+})
+
+test('concurrent writes leave one parsable document and no temp file behind', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  await Promise.all([
+    store.write({ version: 1, workspaces: { a: binding(home, 'a', { root: '/data/a' }) } }),
+    store.write({ version: 1, workspaces: { b: binding(home, 'b', { root: '/data/b' }) } }),
+  ])
+  const doc = await store.read()
+  assert.ok(doc.workspaces.a || doc.workspaces.b, 'the last write wins but the file still parses')
+  const left = (await readdir(join(home, 'state', 'remote-workspaces'))).filter((n) => n.includes('.tmp'))
+  assert.deepEqual(left, [])
+})
+
+test('upsert is idempotent on host+root and mints an id once', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const first = await store.upsert({ host: 'build-box', root: '/data/proj' })
+  const second = await store.upsert({ host: 'build-box', root: '/data/proj', title: 'renamed' })
+  assert.equal(second.id, first.id)
+  assert.equal(second.createdAt, first.createdAt)
+  assert.equal(second.title, 'renamed', 'a later title still lands on the same binding')
+  const slashed = await store.upsert({ host: 'build-box', root: '/data/proj/' })
+  assert.equal(slashed.id, first.id, 'a trailing slash is the same root')
+  assert.equal((await store.list()).length, 1)
+  const other = await store.upsert({ host: 'build-box', root: '/data/proj2' })
+  assert.notEqual(other.id, first.id, 'proj2 is not proj')
+  assert.equal((await store.list()).length, 2)
+})
+
+test('concurrent upserts of one root still yield exactly one binding', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const [a, b] = await Promise.all([
+    store.upsert({ host: 'box', root: '/data/one' }),
+    store.upsert({ host: 'box', root: '/data/one' }),
+  ])
+  assert.equal(a.id, b.id)
+  assert.equal((await store.list()).length, 1)
+})
+
+test('remove drops exactly one binding and leaves the rest', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const a = await store.upsert({ host: 'box', root: '/data/a' })
+  const b = await store.upsert({ host: 'box', root: '/data/b' })
+  assert.equal(await store.remove(a.id), true)
+  assert.deepEqual((await store.list()).map((w) => w.id), [b.id])
+  assert.equal(await store.remove(a.id), false, 'removing twice is not an error, it is false')
+  assert.equal(await store.bindingOf(a.id), null)
+})
+
+test('upsert never stores a secret it was handed', async () => {
+  const home = await freshHome()
+  const store = new BindingStore({ dshHome: home })
+  const b = await store.upsert({ host: 'box', root: '/data/x', password: 'hunter2' })
+  assert.deepEqual(Object.keys(b), [...BINDING_FIELDS])
+  assert.ok(!(await readFile(bindingsPath(home), 'utf8')).includes('hunter2'))
+})
