@@ -28,7 +28,7 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.ok, false)
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse'])
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create'])
 })
 
 test('a body that is not an object is refused, and so is a missing op', async () => {

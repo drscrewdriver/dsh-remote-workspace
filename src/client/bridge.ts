@@ -1,0 +1,99 @@
+/*
+ * client/bridge.ts — the browser half's only way to the Host: one same-origin POST.
+ *
+ * The client bundle cannot import a Node module, so every call the page needs travels as
+ * `{op, ...}` to `/api/remote-workspace` and comes back as one envelope. Two rules:
+ *
+ *   1. A refusal is an Error with a code, never a silent empty value. An empty host list
+ *      would read as "this Host offers nothing", which is a different fact from "the
+ *      bridge refused".
+ *   2. The Host's own code survives: `unreachable`, `refused`, `unknown-host` are what
+ *      the page turns into a sentence, so collapsing them here would lose the message.
+ */
+
+/** Where the bridge lives. Mirrors the Host's `ROUTE_PATH`. */
+export const BRIDGE_PATH = '/api/remote-workspace'
+
+/** The slice of fetch this module uses; a browser's fetch satisfies it. */
+export type FetchLike = (
+  input: string,
+  init: {
+    method: string
+    headers: Record<string, string>
+    body: string
+    credentials: 'same-origin'
+  },
+) => Promise<{ readonly ok: boolean; readonly status: number; json: () => Promise<unknown> }>
+
+export interface BridgeOptions {
+  /** Injected by tests; defaults to the global fetch at call time. */
+  readonly fetch?: FetchLike
+  readonly path?: string
+}
+
+/** The face the flow component consumes. */
+export interface BridgeFace {
+  readonly listHosts: () => Promise<unknown>
+  readonly browse: (host: string, path?: string) => Promise<unknown>
+  readonly create: (input: { host: string; root: string }) => Promise<unknown>
+}
+
+/** One failure the page can name. `code` is the Host's code when it gave one. */
+export interface BridgeError extends Error {
+  readonly code: string
+}
+
+function bridgeError(code: string, message: string): BridgeError {
+  const error = new Error(message) as Error & { code?: string }
+  error.name = 'BridgeError'
+  error.code = code
+  return error as BridgeError
+}
+
+/**
+ * Build the HTTP face. One instance is memoised by the caller, not by this module:
+ * there is no module-level cache that could outlive the Host it described.
+ * @param options - fetch and path, injected by tests.
+ * @returns the three calls the page makes.
+ */
+export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
+  const call = async (op: string, extra: Record<string, unknown>): Promise<unknown> => {
+    const fetchImpl = options.fetch ?? (globalThis as { fetch?: FetchLike }).fetch
+    if (typeof fetchImpl !== 'function') {
+      throw bridgeError('bridge/unavailable', 'this client has no fetch to reach the Host')
+    }
+    const path = options.path ?? BRIDGE_PATH
+    let response: { readonly ok: boolean; readonly status: number; json: () => Promise<unknown> }
+    try {
+      response = await fetchImpl(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ op, ...extra }),
+        credentials: 'same-origin',
+      })
+    } catch (error) {
+      throw bridgeError('bridge/network', error instanceof Error ? error.message : String(error))
+    }
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      payload = undefined
+    }
+    const envelope = payload as { ok?: unknown; code?: unknown; message?: unknown; value?: unknown } | undefined
+    if (envelope !== undefined && envelope.ok === false) {
+      const code = typeof envelope.code === 'string' ? envelope.code : `http-${response.status}`
+      const message = typeof envelope.message === 'string' ? envelope.message : 'the Host refused the call'
+      throw bridgeError(code, message)
+    }
+    if (response.ok !== true) {
+      throw bridgeError(`http-${response.status}`, `the Host answered ${response.status}`)
+    }
+    return envelope === undefined ? undefined : envelope.value
+  }
+  return {
+    listHosts: () => call('listHosts', {}),
+    browse: (host, path) => call('browse', { host, ...(path === undefined ? {} : { path }) }),
+    create: (input) => call('create', { host: input.host, root: input.root }),
+  }
+}

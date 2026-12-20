@@ -9,14 +9,17 @@
  * Registration rules worth naming:
  *
  *   1. `slots` is a hard dependency (a client without the slot registry has no holes to
- *      fill); `remote` is soft -- it is read through `ctx.get` at call time, and a Host
- *      that never mounts the namespace gets an in-page error instead of a crash.
+ *      fill); `remote` is soft -- it is read through `ctx.get` at call time. A Host that
+ *      never mounts that namespace is reached through the HTTP bridge instead
+ *      (`src/client/bridge.ts`), and a Host with neither gets an in-page error rather
+ *      than a crash.
  *   2. Both registrations are installed inside one nested `slots.inject` chain, so a hole
  *      declared later still receives the occupant and a half-installed set rolls back.
  *   3. The rank is the plan's -100: the flow is an entry surface and must not shadow a
  *      higher-priority occupant that a Host profile may have composed into the same cell.
  */
 import { createElement } from 'react'
+import { createHttpFace, type BridgeFace } from './bridge.ts'
 import { COPY, RemoteWorkspaceDirectoryFlow, type FlowCopy, type HostFace } from './directory-flow.tsx'
 import { FLOW_PRIORITY, FLOW_SLOTS, SLOT_ID, registrationPlan } from './flow-model.ts'
 
@@ -76,20 +79,27 @@ export function apply(ctx: ClientContext): void {
 }
 
 /**
- * The Host face. Resolution is postponed to the call: the namespace mounts with the host
- * provider, which can arrive after this row. A missing bridge rejects with a sentence the
- * page prints, never with an empty list that would read as "no hosts".
+ * The Host face. Two transports, tried in order: the mounted namespace (a Host that
+ * composes it) and this package's own HTTP route (every other Host). Both are resolved at
+ * call time, so a namespace that arrives after this row still wins. A Host with neither
+ * rejects with a sentence the page prints, never with an empty list that would read as
+ * 'no hosts'.
  */
 function hostFace(ctx: ClientContext): HostFace {
   return {
     listHosts: async () => {
       const namespace = hostNamespace(ctx)
-      if (namespace?.listHosts === undefined) {
-        throw new Error('remote workspace bridge is not mounted on this Host')
-      }
-      return namespace.listHosts()
+      if (namespace?.listHosts !== undefined) return namespace.listHosts()
+      return bridgeFace().listHosts()
     },
+    browse: async (host, path) => bridgeFace().browse(host, path),
+    create: async (input) => bridgeFace().create(input),
   }
+}
+
+/** The HTTP face the Host's route answers; built per call so no cache outlives a Host. */
+function bridgeFace(): BridgeFace {
+  return createHttpFace()
 }
 
 /** The mounted host namespace, or undefined when this Host has none. */

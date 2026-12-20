@@ -1,0 +1,24 @@
+# @bdd-source: src/remote-routes.ts
+# @bdd-anchor: ROUTE_PATH
+# @bdd-anchor: MAX_BODY_BYTES
+# @bdd-anchor: WebRouteKind
+# @bdd-anchor: RequestLike
+# @bdd-anchor: ResponseLike
+# @bdd-anchor: WebRoute
+# @bdd-hash: 5b62440610d9
+
+Feature: remote-routes
+  作为本仓维护者
+  我需要 src/remote-routes.ts 的对外行为被规格化描述
+  以便该文件的公开契约被改动时能先被门禁拦下
+
+  Scenario: 【现状】remote-routes 的导出面与锚点一致
+    Given 源码文件 "src/remote-routes.ts" 存在于当前工作树
+    And 其导出面包含 `ROUTE_PATH`、`MAX_BODY_BYTES`、`WebRouteKind`、`RequestLike`、`ResponseLike`、`WebRoute`
+    When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
+    Then 镜像 bdd/src/remote-routes.feature 的锚点与源码导出一一对应
+
+  Scenario: 【现状】remote-routes 的镜像与源码同 commit 维护
+    Given 源码文件 "src/remote-routes.ts" 的内容指纹记录在镜像头部
+    When 源码被修改而镜像未随之重生成
+    Then `npm run bdd:check` 列出该镜像漂移并退码 1

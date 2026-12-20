@@ -100,7 +100,10 @@ test('the client entry registers both cells from one chain, with a soft host bri
   assert.match(source, /yield slots\.register\(/)
   assert.match(source, /priority: cell\.priority/)
   assert.match(source, /ctx\.get\?\.\('remote'\)/)
-  assert.match(source, /remote workspace bridge is not mounted/)
+  // The fallback transport is the package's own route, not a thrown 'not mounted'.
+  assert.match(source, /import \{ createHttpFace, type BridgeFace \} from '\.\/bridge\.ts'/)
+  assert.match(source, /if \(namespace\?\.listHosts !== undefined\) return namespace\.listHosts\(\)/)
+  assert.match(source, /return bridgeFace\(\)\.listHosts\(\)/)
   const model = readFileSync(new URL('../src/client/flow-model.ts', import.meta.url), 'utf8')
   assert.match(model, /export const FLOW_PRIORITY = -100/)
   assert.match(model, /export const FLOW_SLOTS = \['sidebar\.workspaces\.directoryFlow', 'workspace\.picker\.directoryFlow'\]/)

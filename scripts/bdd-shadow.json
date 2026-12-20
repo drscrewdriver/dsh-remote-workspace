@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 24,
-    "mirrors": 24,
-    "anchors": 138
+    "files": 26,
+    "mirrors": 26,
+    "anchors": 150
   },
   "mirrors": [
     {
@@ -21,6 +21,10 @@
     {
       "src": "src/browse.ts",
       "mirror": "bdd/src/browse.feature"
+    },
+    {
+      "src": "src/client/bridge.ts",
+      "mirror": "bdd/src/client/bridge.feature"
     },
     {
       "src": "src/client/create-model.ts",
@@ -93,6 +97,10 @@
     {
       "src": "src/remote-gate.ts",
       "mirror": "bdd/src/remote-gate.feature"
+    },
+    {
+      "src": "src/remote-routes.ts",
+      "mirror": "bdd/src/remote-routes.feature"
     },
     {
       "src": "src/session-admission.ts",

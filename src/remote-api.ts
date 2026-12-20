@@ -17,7 +17,7 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
@@ -26,12 +26,14 @@ export type RemoteReply =
   | { readonly ok: true; readonly op: RemoteOp; readonly value: unknown }
   | { readonly ok: false; readonly op: string; readonly code: string; readonly message: string }
 
-/** The two Host facts the browser half needs; supplied by the route, mocked by tests. */
+/** The facts the browser half needs; supplied by the route, mocked by tests. */
 export interface RemoteApiDeps {
   /** Host names the account may open a workspace on. */
   readonly hosts: () => readonly string[] | Promise<readonly string[]>
   /** One directory listing, cancelled by the caller's signal. */
   readonly browse: (request: { host: string; path?: string; signal?: AbortSignal }) => Promise<BrowseResult>
+  /** Create (or find) the workspace at host+root; absent on a Host that cannot register one. */
+  readonly create?: (input: { host: string; root: string; title?: string }) => Promise<unknown>
 }
 
 /**
@@ -58,6 +60,35 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
   const known = op as RemoteOp
   if (known === 'listHosts') {
     return { ok: true, op: known, value: await deps.hosts() }
+  }
+  if (known === 'create') {
+    // An absent capability is a rendered sentence, not a thrown error: the page shows it.
+    const create = deps.create
+    if (create === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host cannot register a workspace' }
+    }
+    const host = body.host
+    if (typeof host !== 'string' || host.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'create needs a host name' }
+    }
+    const root = body.root
+    if (typeof root !== 'string' || root.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: 'create needs an absolute root' }
+    }
+    const title = body.title
+    if (title !== undefined && typeof title !== 'string') {
+      return { ok: false, op: known, code: 'bad-request', message: 'title must be a string when present' }
+    }
+    try {
+      const value = await create({ host, root, ...(title === undefined ? {} : { title }) })
+      return { ok: true, op: known, value }
+    } catch (error) {
+      // The workspace layer already names its refusal (`workspace/registry`, ...): keep it.
+      const raw = (error as { code?: unknown }).code
+      const code = typeof raw === 'string' ? raw : 'workspace/invalid'
+      const message = error instanceof Error ? error.message : String(error)
+      return { ok: false, op: known, code, message }
+    }
   }
   const host = body.host
   if (typeof host !== 'string' || host.trim() === '') {

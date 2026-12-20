@@ -15,10 +15,14 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { BindingStore } from './bindings.ts'
+import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
+import { listHosts, type HostServiceLike } from './hosts.ts'
+import { registerRemoteRoutes, type WebServerLike } from './remote-routes.ts'
 import { createAdmission } from './session-admission.ts'
 import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
 import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
+import { createWorkspaces, type WorkspaceRegistryLike } from './workspaces.ts'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
@@ -136,6 +140,61 @@ export function attachAdmission(ctx: Context): void {
   })
 }
 
+/** The services the browser bridge leans on; every one is optional. */
+interface BridgeHost extends ServiceProbe {
+  readonly get?: (name: string) => unknown
+  readonly inject?: (deps: readonly string[], callback: (scoped: Record<string, unknown>) => void) => unknown
+  readonly effect?: (body: () => void | (() => void), label?: string) => unknown
+  readonly logger?: { info?: (message: string) => void; warn?: (message: string) => void }
+}
+
+/**
+ * Mount the browser bridge on the Host's own web server (`src/remote-routes.ts`).
+ *
+ * The route is registered softly: a Host without `webServer` keeps booting this plugin
+ * and the client half prints 'bridge is not mounted' instead of showing an empty host
+ * list that would read as a different fact. The host list and `create` are real; `browse`
+ * answers `unavailable` until the files adapter lands with Phase 5 -- an honest wall, not
+ * a silently empty directory.
+ * @param ctx - the plugin context.
+ */
+export function attachRemoteApi(ctx: Context): void {
+  const host = ctx as unknown as BridgeHost
+  if (typeof host.inject !== 'function') return
+  host.inject(['webServer'], (scoped) => {
+    const handle = registerRemoteRoutes(scoped.webServer as WebServerLike | undefined, {
+      hosts: () => {
+        const family = detectFamily(host).family
+        const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts') ?? host.get?.('environment')) as HostServiceLike | undefined
+        return listHosts(service, family).hosts.map((entry) => entry.name)
+      },
+      // Phase 5 owns the files adapter; until then the route says so instead of an empty list.
+      browse: async (request) => ({
+        ok: false as const,
+        host: request.host,
+        ...(request.path === undefined ? {} : { path: request.path }),
+        code: 'unavailable' as const,
+        message: 'this Host has no files adapter yet (Phase 5)',
+      }),
+      create: async (input) => {
+        const workspaces = createWorkspaces({
+          dshHome: resolveDshHome(),
+          registry: (host.get?.('workspaceRegistry') ?? null) as WorkspaceRegistryLike | null,
+        })
+        const outcome = await workspaces.create(input)
+        return { id: outcome.binding.id, host: outcome.binding.host, root: outcome.binding.root, created: outcome.created }
+      },
+    })
+    if (handle === null) {
+      host.logger?.info?.('[remote-workspace] browser bridge off: this host has no webServer.register')
+      return
+    }
+    // Cordis keeps the returned disposer: disabling the row unregisters the route.
+    if (typeof host.effect === 'function') {
+      host.effect(() => () => handle.dispose(), 'remote-workspace.remote-routes')
+    }
+  })
+}
 export function apply(ctx: Context): void {
   // The mount decision is a value, not an exception: an unsupported family is a
   // reported fact, and the host keeps running.
@@ -146,4 +205,6 @@ export function apply(ctx: Context): void {
   // Registered outside the mount: a host with a family but no exec-host service
   // still gets an honest log line instead of a silently local session.
   attachAdmission(ctx)
+  // The browser half needs a transport as much as the tools need a seam: same soft rule.
+  attachRemoteApi(ctx)
 }

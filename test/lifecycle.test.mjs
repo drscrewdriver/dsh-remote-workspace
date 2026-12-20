@@ -26,6 +26,7 @@ function fakeHost({ services = ['execHosts', 'environment', 'toolExecHosts', 'se
   const listeners = new Map()
   const effects = []
   const calls = { inject: [], select: [] }
+  const routes = []
   const ctx = {
     has: (name) => services.includes(name),
     logger: { info() {}, warn() {} },
@@ -41,6 +42,15 @@ function fakeHost({ services = ['execHosts', 'environment', 'toolExecHosts', 'se
     inject(deps, cb) {
       calls.inject.push([...deps])
       const scoped = {
+        webServer: {
+          register(route) {
+            routes.push(route)
+            return () => {
+              const at = routes.indexOf(route)
+              if (at >= 0) routes.splice(at, 1)
+            }
+          },
+        },
         toolExecHosts: {
           selectionOf: () => null,
           set: async (_session, target) => { calls.select.push(target); return undefined },
@@ -58,14 +68,19 @@ function fakeHost({ services = ['execHosts', 'environment', 'toolExecHosts', 'se
       return () => { if (typeof dispose === 'function') dispose() }
     },
   }
-  return { ctx, listeners, effects, calls }
+  return { ctx, listeners, effects, calls, routes }
 }
 
 test('the host half labels one effect that owns BOTH session hooks', () => {
-  const { ctx, effects, listeners, calls } = fakeHost()
+  const { ctx, effects, listeners, calls, routes } = fakeHost()
   applyHost(ctx)
-  assert.equal(calls.inject.length, 1, 'one soft fibre for the service pair')
+  assert.equal(calls.inject.length, 2, 'two soft fibres: the service pair and the browser bridge')
   assert.deepEqual(calls.inject[0], ['toolExecHosts', 'sessions'])
+  assert.deepEqual(calls.inject[1], ['webServer'])
+  // The route and its effect: disabling the row must unregister the HTTP seat too.
+  assert.equal(routes.length, 1)
+  const routeEffects = effects.filter((e) => e.label === 'remote-workspace.remote-routes')
+  assert.equal(routeEffects.length, 1, 'the route is owned by a labelled effect')
   // Two listeners on one event: this half's snapshot tracker, and the binding hook.
   assert.equal(listeners.get('session/created')?.length, 2, 'tracker + binding hook')
   assert.equal(listeners.get('agent/pre-step')?.length, 1)
