@@ -119,6 +119,8 @@ interface ReadReply {
   readonly text?: unknown
   readonly version?: unknown
   readonly eol?: unknown
+  /** A binary read answers bytes instead of text; the page still shows what it got. */
+  readonly bytes?: unknown
   readonly code?: unknown
   readonly message?: unknown
 }
@@ -149,7 +151,10 @@ export async function openRemote(
     reply = (await read({ host: target.host, path: target.path, signal })) as ReadReply
   } catch (error) {
     const named = (error as { name?: unknown } | null)?.name
-    if (named === 'AbortError' || signal?.aborted === true) {
+    // Read `aborted` through the wider type: the early return above narrowed the field to
+    // `false`, and a signal aborted while the call was out must still count as a cancel.
+    const walkedAway = (signal as AbortSignal | undefined)?.aborted === true
+    if (named === 'AbortError' || walkedAway) {
       return ending('cancelled', key, target.path, line, 'cancelled', 'the caller walked away while the read was out')
     }
     const message = error instanceof Error ? error.message : String(error)

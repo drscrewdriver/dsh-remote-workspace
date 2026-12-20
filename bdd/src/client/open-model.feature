@@ -5,7 +5,7 @@
 # @bdd-anchor: OpenRequest
 # @bdd-anchor: OpenReader
 # @bdd-anchor: openKey
-# @bdd-hash: 549331f564dd
+# @bdd-hash: b0cd284587d6
 
 Feature: client/open-model
   作为本仓维护者
