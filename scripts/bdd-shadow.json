@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 28,
-    "mirrors": 28,
-    "anchors": 162
+    "files": 29,
+    "mirrors": 29,
+    "anchors": 168
   },
   "mirrors": [
     {
@@ -37,6 +37,10 @@
     {
       "src": "src/client/directory-flow.tsx",
       "mirror": "bdd/src/client/directory-flow.feature"
+    },
+    {
+      "src": "src/client/explorer-model.ts",
+      "mirror": "bdd/src/client/explorer-model.feature"
     },
     {
       "src": "src/client/flow-model.ts",
