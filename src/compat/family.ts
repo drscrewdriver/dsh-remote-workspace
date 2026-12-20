@@ -57,11 +57,17 @@ export function detectFamily(probe: ServiceProbe): FamilyReport {
   }
 
   const missing: string[] = []
+  let anyPresent = false
   for (const names of [EXEC_HOST_SERVICES, ENVIRONMENT_SERVICES]) {
     const present = names.filter((n) => services[n] === true)
     if (present.length === 0) continue
+    anyPresent = true
     for (const name of names) if (services[name] !== true) missing.push(name)
   }
+  // Nothing registered at all: name every service we looked for, so doctor's
+  // `missing` describes the whole gap rather than an empty list that reads as
+  // "nothing to report".
+  if (!anyPresent) missing.push(...EXEC_HOST_SERVICES, ...ENVIRONMENT_SERVICES)
   return { family: 'unsupported', supported: false, services, missing }
 }
 

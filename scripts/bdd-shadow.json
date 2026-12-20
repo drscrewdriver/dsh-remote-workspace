@@ -9,14 +9,18 @@
     ".tsx"
   ],
   "expect": {
-    "files": 4,
-    "mirrors": 4,
-    "anchors": 20
+    "files": 5,
+    "mirrors": 5,
+    "anchors": 23
   },
   "mirrors": [
     {
       "src": "src/client/index.ts",
       "mirror": "bdd/src/client/index.feature"
+    },
+    {
+      "src": "src/compat/doctor.ts",
+      "mirror": "bdd/src/compat/doctor.feature"
     },
     {
       "src": "src/compat/family.ts",

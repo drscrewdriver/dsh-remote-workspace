@@ -5,7 +5,7 @@
 # @bdd-anchor: FamilyReport
 # @bdd-anchor: detectFamily
 # @bdd-anchor: FilesAdapter
-# @bdd-hash: d53a2b090d3c
+# @bdd-hash: 9fb2dcc8c602
 
 Feature: compat/family
   作为本仓维护者

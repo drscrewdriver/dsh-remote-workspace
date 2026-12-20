@@ -6,6 +6,9 @@
     "lib": ["ES2022"],
     "strict": true,
     "noEmit": true,
+    // src files import each other with the .ts specifier Node's type stripping
+    // (and the tests importing src directly) require; no emit happens here.
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
