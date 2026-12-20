@@ -37,6 +37,7 @@
     "test:shadow": "node scripts/test-shadow.mjs",
     "gate": "node scripts/verify-gate.mjs",
     "release:check": "node scripts/release-check.mjs",
+    "matrix": "node scripts/verify-matrix.mjs",
     "prepack": "npm run build",
     "variant:build": "node scripts/build-variants.mjs"
   },
