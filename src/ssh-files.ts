@@ -32,7 +32,7 @@ export const LIST_SCRIPT = [
 export const HOME_SCRIPT = 'printf "%s" "${HOME:-}"'
 
 /** The version a save must name back: mtime and size, one line, then the bytes in base64. */
-const STAT = 'stat -c "%Y:%s" -- "$p" 2>/dev/null || stat -f "%m:%z" "$p" 2>/dev/null'
+const STAT = 'stat -c "%.9Y:%s" -- "$p" 2>/dev/null || stat -f "%m:%z" "$p" 2>/dev/null'
 
 /** Reading one file: the facts a read needs, and no shell on this side. */
 export const READ_SCRIPT = [
