@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 10,
-    "mirrors": 10,
-    "anchors": 53
+    "files": 12,
+    "mirrors": 12,
+    "anchors": 65
   },
   "mirrors": [
     {
@@ -53,6 +53,14 @@
     {
       "src": "src/path-policy.ts",
       "mirror": "bdd/src/path-policy.feature"
+    },
+    {
+      "src": "src/placeholder.ts",
+      "mirror": "bdd/src/placeholder.feature"
+    },
+    {
+      "src": "src/workspaces.ts",
+      "mirror": "bdd/src/workspaces.feature"
     }
   ]
 }
