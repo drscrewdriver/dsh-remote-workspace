@@ -1,8 +1,72 @@
 {
   "schemaVersion": 1,
   "plugin": "@drscrewdriver/dsh-remote-workspace",
-  "ranAt": "2026-12-20T23:17:00.415Z",
+  "ranAt": "2026-12-20T23:21:14.635Z",
   "cells": [
+    {
+      "version": "0.3.0-alpha.1",
+      "family": "modern",
+      "steps": [
+        {
+          "name": "doctor",
+          "ok": true,
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-alpha.1)"
+        },
+        {
+          "name": "create",
+          "ok": true,
+          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-alpha.1 -> ws-5dd9a99e-23f0-4efc-9d5d-83de6d422d4e; the second create returned the same id with created:false (true)"
+        },
+        {
+          "name": "bind",
+          "ok": true,
+          "detail": "the cell's own bindings.json parsed; workspace ws-5dd9a99e-23f0-4efc-9d5d-83de6d422d4e at /tmp/rw-matrix-0.3.0-alpha.1, placeholder marker present"
+        },
+        {
+          "name": "read",
+          "ok": true,
+          "detail": "read /tmp/rw-matrix-0.3.0-alpha.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797808875.4)"
+        },
+        {
+          "name": "write",
+          "ok": true,
+          "detail": "save through the adapter landed, and the far side now reads back the same text (38 chars)"
+        }
+      ],
+      "ok": true
+    },
+    {
+      "version": "0.3.0-rc.1",
+      "family": "modern",
+      "steps": [
+        {
+          "name": "doctor",
+          "ok": true,
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.1)"
+        },
+        {
+          "name": "create",
+          "ok": true,
+          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.1 -> ws-f99be39d-a973-4348-82cb-a3a4c5dd0ff3; the second create returned the same id with created:false (true)"
+        },
+        {
+          "name": "bind",
+          "ok": true,
+          "detail": "the cell's own bindings.json parsed; workspace ws-f99be39d-a973-4348-82cb-a3a4c5dd0ff3 at /tmp/rw-matrix-0.3.0-rc.1, placeholder marker present"
+        },
+        {
+          "name": "read",
+          "ok": true,
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797808875.9)"
+        },
+        {
+          "name": "write",
+          "ok": true,
+          "detail": "save through the adapter landed, and the far side now reads back the same text (35 chars)"
+        }
+      ],
+      "ok": true
+    },
     {
       "version": "0.3.0-rc.2",
       "family": "modern",
@@ -25,7 +89,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797808622.8)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797808876.5)"
         },
         {
           "name": "write",
@@ -37,6 +101,8 @@
     }
   ],
   "verified": [
+    "0.3.0-alpha.1",
+    "0.3.0-rc.1",
     "0.3.0-rc.2"
   ]
 }
