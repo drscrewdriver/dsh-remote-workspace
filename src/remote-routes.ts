@@ -141,6 +141,8 @@ async function answer(req: RequestLike, res: ResponseLike, deps: RemoteApiDeps, 
       ...(deps.read === undefined ? {} : { read: (request) => deps.read!({ ...request, signal: controller.signal }) }),
       ...(deps.write === undefined ? {} : { write: (request) => deps.write!({ ...request, signal: controller.signal }) }),
       ...(deps.search === undefined ? {} : { search: (request) => deps.search!({ ...request, signal: controller.signal }) }),
+      ...(deps.gitStatus === undefined ? {} : { gitStatus: (request) => deps.gitStatus!({ ...request, signal: controller.signal }) }),
+      ...(deps.gitDiff === undefined ? {} : { gitDiff: (request) => deps.gitDiff!({ ...request, signal: controller.signal }) }),
     })
   } catch (error) {
     settled = true

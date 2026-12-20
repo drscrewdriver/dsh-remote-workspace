@@ -4,7 +4,7 @@
 # @bdd-anchor: RemoteReply
 # @bdd-anchor: RemoteApiDeps
 # @bdd-anchor: handleRemoteApi
-# @bdd-hash: 35cf8d9b41c5
+# @bdd-hash: 09d8b78121a3
 
 Feature: remote-api
   作为本仓维护者

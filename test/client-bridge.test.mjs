@@ -64,3 +64,15 @@ test('a transport failure is not reported as an empty Host list', async () => {
     return true
   })
 })
+
+
+test('the bridge forwards a git read with the repo path as data', async () => {
+  const { calls, impl } = fetchWith({ ok: true, op: 'gitStatus', value: { ok: true, entries: [], truncated: false } })
+  const face = createHttpFace({ fetch: impl })
+  const value = await face.gitStatus('s1', '/data/proj')
+  assert.deepEqual(JSON.parse(calls[0].init.body), { op: 'gitStatus', sessionId: 's1', repoPath: '/data/proj' })
+  assert.equal(value.ok, true)
+  const second = fetchWith({ ok: true, op: 'gitDiff', value: { ok: true, text: 'd', truncated: true } })
+  await createHttpFace({ fetch: second.impl }).gitDiff('s1', '/data/proj')
+  assert.deepEqual(JSON.parse(second.calls[0].init.body), { op: 'gitDiff', sessionId: 's1', repoPath: '/data/proj' })
+})

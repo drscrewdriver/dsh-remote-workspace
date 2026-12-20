@@ -17,6 +17,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { BindingStore } from './bindings.ts'
 import { browse } from './browse.ts'
 import { readFile, searchFiles, writeFile } from './files.ts'
+import { createSshGitRead } from './git-read.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
 import { listHosts, type HostServiceLike } from './hosts.ts'
@@ -174,6 +175,44 @@ export function attachRemoteApi(ctx: Context): void {
     // directory the picker showed is a directory the editor can open.
     const adapterFor = (candidate: string): ReturnType<typeof createSshFilesAdapter> | null =>
       isUsableHost(candidate) ? createSshFilesAdapter(candidate, { runner, timeoutMs: SSH_RUN_TIMEOUT_MS }) : null
+    // One git face per host name, built on the same ssh runner: the git read is read-only
+    // and its repo path is bounded by the root the session's own selection names.
+    const gitFor = (candidate: string): ReturnType<typeof createSshGitRead> | null =>
+      isUsableHost(candidate) ? createSshGitRead(candidate, { runner, timeoutMs: SSH_RUN_TIMEOUT_MS }) : null
+    const gitRead = async (
+      request: { readonly sessionId: string; readonly repoPath: string; readonly signal?: AbortSignal },
+      kind: 'status' | 'diff',
+    ): Promise<unknown> => {
+      const claim = claimOf(request.sessionId)
+      if (claim === null) {
+        return { ok: false, host: request.sessionId, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+      }
+      const git = gitFor(claim.host)
+      if (git === null) {
+        return { ok: false, host: claim.host, code: 'unknown-host', message: `\`${claim.host}\` is not a host this side may reach` }
+      }
+      // A worktree the root reports is readable too; a host that cannot list them simply
+      // offers the root alone, and the read's own `outside-root` still refuses the rest.
+      let worktrees: string[] = []
+      try {
+        worktrees = await git.worktrees(claim.root, request.signal === undefined ? {} : { signal: request.signal })
+      } catch {
+        worktrees = []
+      }
+      try {
+        const read = { root: claim.root, worktrees, ...(request.signal === undefined ? {} : { signal: request.signal }) }
+        const view = kind === 'status' ? await git.status(request.repoPath, read) : await git.diff(request.repoPath, read)
+        return { ok: true, host: claim.host, ...(view as Record<string, unknown>) }
+      } catch (error) {
+        const raw = (error as { readonly code?: unknown }).code
+        return {
+          ok: false,
+          host: claim.host,
+          code: typeof raw === 'string' ? raw : 'unavailable',
+          message: error instanceof Error ? error.message : String(error),
+        }
+      }
+    }
     // The claim one session holds, read from the Host's OWN selection: a workspace a
     // user merely created is not a claim, and the page never chooses a root itself.
     const claimOf = (sessionId: string): { readonly host: string; readonly root: string } | null => {
@@ -275,6 +314,10 @@ export function attachRemoteApi(ctx: Context): void {
           ...(request.signal === undefined ? {} : { signal: request.signal }),
         })
       },
+      // Git is read-only, and the repo path must sit inside the claim's root or one of
+      // its worktrees; a path outside them is the git read's own `outside-root` refusal.
+      gitStatus: async (request) => gitRead(request, 'status'),
+      gitDiff: async (request) => gitRead(request, 'diff'),
       create: async (input) => {
         const workspaces = createWorkspaces({
           dshHome: resolveDshHome(),

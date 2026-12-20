@@ -29,7 +29,7 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
   // The closed set is the contract: growing it is a deliberate edit, not a drift.
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search'])
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff'])
 })
 
 test('search: the session names the tree, and an absent face is a capability wall', async () => {
@@ -217,4 +217,32 @@ test('a conflict whose re-read also fails keeps its refusal and never overwrites
   )
   assert.equal(reply.code, 'conflict')
   assert.equal(reply.detail, undefined)
+})
+
+test('git reads: the session names the repo, and an absent face is a capability wall', async () => {
+  const seen = []
+  const value = {
+    hosts: () => [],
+    browse: async () => ({ ok: true, entries: [] }),
+    gitStatus: async (input) => { seen.push(input); return { ok: true, host: 'h', entries: [], truncated: false } },
+    gitDiff: async (input) => { seen.push(input); return { ok: true, host: 'h', text: 'diff', truncated: true } },
+  }
+  const status = await handleRemoteApi({ op: 'gitStatus', sessionId: 's1', repoPath: '/data/proj' }, value)
+  assert.equal(status.ok, true)
+  assert.deepEqual(seen[0], { sessionId: 's1', repoPath: '/data/proj' })
+  // The page never sends a root: the Host resolves the claim itself.
+  assert.equal(seen[0].root, undefined)
+  const diff = await handleRemoteApi({ op: 'gitDiff', sessionId: 's1', repoPath: '/data/proj' }, value)
+  assert.equal(diff.ok, true)
+  assert.equal(diff.value.truncated, true)
+  const noRepo = await handleRemoteApi({ op: 'gitStatus', sessionId: 's1' }, value)
+  assert.equal(noRepo.code, 'bad-request')
+  const noSession = await handleRemoteApi({ op: 'gitDiff', repoPath: '/data/proj' }, value)
+  assert.equal(noSession.code, 'bad-request')
+  const missing = await handleRemoteApi(
+    { op: 'gitStatus', sessionId: 's1', repoPath: '/x' },
+    { hosts: () => [], browse: async () => ({ ok: true, entries: [] }) },
+  )
+  assert.equal(missing.code, 'capability')
+  assert.equal(seen.length, 2)
 })

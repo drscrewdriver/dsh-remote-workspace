@@ -17,7 +17,7 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
@@ -54,6 +54,18 @@ export interface RemoteApiDeps {
     readonly path: string
     readonly query: string
     readonly limit?: number
+    readonly signal?: AbortSignal
+  }) => Promise<unknown>
+  /** Read-only git status for a repo path the session's root (or one of its worktrees) owns. */
+  readonly gitStatus?: (input: {
+    readonly sessionId: string
+    readonly repoPath: string
+    readonly signal?: AbortSignal
+  }) => Promise<unknown>
+  /** Read-only git diff for the same repo path; truncated at the module's ceiling. */
+  readonly gitDiff?: (input: {
+    readonly sessionId: string
+    readonly repoPath: string
     readonly signal?: AbortSignal
   }) => Promise<unknown>
   /** Save one bound file under the version the caller read; a mismatch is `conflict`. */
@@ -165,6 +177,27 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
         ...(limit === undefined ? {} : { limit }),
         ...(signal === undefined ? {} : { signal }),
       }),
+    )
+  }
+  if (known === 'gitStatus' || known === 'gitDiff') {
+    // Same discipline as read: the SESSION names the workspace, and the repo path must
+    // sit inside the root it owns (or one of that root's worktrees).
+    const sessionId = body.sessionId
+    if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs the session it acts for` }
+    }
+    const repoPath = body.repoPath
+    if (typeof repoPath !== 'string' || repoPath.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs a repo path` }
+    }
+    const call = known === 'gitStatus' ? deps.gitStatus : deps.gitDiff
+    if (call === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host cannot read git over a bound workspace' }
+    }
+    const signal = body.signal instanceof AbortSignal ? body.signal : undefined
+    return envelopeOf(
+      known,
+      await call({ sessionId, repoPath, ...(signal === undefined ? {} : { signal }) }),
     )
   }
   if (known === 'read' || known === 'write') {

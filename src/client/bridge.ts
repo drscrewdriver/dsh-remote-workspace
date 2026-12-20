@@ -47,6 +47,10 @@ export interface BridgeFace {
   readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
   /** Search under one bound directory; the query is data, never a command. */
   readonly search?: (sessionId: string, path: string, query: string, limit?: number) => Promise<unknown>
+  /** Read-only git status for a repo path the session's root owns (or a worktree of it). */
+  readonly gitStatus?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** Read-only git diff for the same repo path; the Host truncates at its ceiling. */
+  readonly gitDiff?: (sessionId: string, repoPath: string) => Promise<unknown>
 }
 
 /** One failure the page can name. `code` is the Host's code when it gave one. */
@@ -114,5 +118,7 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
     write: (sessionId, path, text, version) => call('write', { sessionId, path, text, version }),
     search: (sessionId, path, query, limit) =>
       call('search', { sessionId, path, query, ...(limit === undefined ? {} : { limit }) }),
+    gitStatus: (sessionId, repoPath) => call('gitStatus', { sessionId, repoPath }),
+    gitDiff: (sessionId, repoPath) => call('gitDiff', { sessionId, repoPath }),
   }
 }
