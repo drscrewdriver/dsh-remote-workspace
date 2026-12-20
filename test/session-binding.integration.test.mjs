@@ -1,6 +1,6 @@
 // session-binding.integration.test.mjs -- the whole chain, not its parts.
 //
-// Plan task_34. Every rule below already has a unit test; this file is the one that
+// Plan task_34 (@MP-3). Every rule below already has a unit test; this file is the one that
 // runs them TOGETHER over real objects (BindingStore -> Workspaces.create -> the
 // session binding index -> the admission), because the failures worth fearing are
 // the ones that live between the parts:
