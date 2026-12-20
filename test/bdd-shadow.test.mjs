@@ -141,6 +141,11 @@ test('source — every mirror names a live source and its real anchors', () => {
 test('orphan — no mirror exists that the manifest does not list', () => {
   const manifest = loadManifest()
   const listed = new Set(manifest.mirrors.map((m) => m.mirror))
-  const orphans = scanMirrors().filter((m) => !listed.has(m))
+  // A shadow mirror is a .feature carrying `# @bdd-source:`; handwritten
+  // acceptance features under bdd/acceptance are not in this namespace.
+  const shadows = scanMirrors().filter((m) => {
+    try { return readFileSync(join(ROOT, m), 'utf8').includes('# @bdd-source: ') } catch { return false }
+  })
+  const orphans = shadows.filter((m) => !listed.has(m))
   assert.deepEqual(orphans, [], `orphan mirrors: ${orphans.join(', ')}`)
 })
