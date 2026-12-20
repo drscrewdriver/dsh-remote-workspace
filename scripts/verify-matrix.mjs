@@ -16,7 +16,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { planMatrix, runMatrix, serialize, REQUIRED_STEPS } from '../src/matrix.ts'
+import { planMatrix, runMatrixAsync, serialize, REQUIRED_STEPS } from '../src/matrix.ts'
 
 function parseArgs(argv) {
   const opts = { versions: '', runner: '', out: 'evidence/matrix.json', plugin: '@drscrewdriver/dsh-remote-workspace' }
@@ -67,7 +67,7 @@ async function main() {
     process.exit(1)
   }
   const runner = await loadRunner(opts.runner)
-  const cells = runMatrix(rows, runner)
+  const cells = await runMatrixAsync(rows, runner)
   const evidence = serialize({ plugin: opts.plugin, ranAt: new Date().toISOString(), cells })
   const outPath = resolve(opts.out)
   mkdirSync(dirname(outPath), { recursive: true })

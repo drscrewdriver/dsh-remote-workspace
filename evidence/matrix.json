@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "plugin": "@drscrewdriver/dsh-remote-workspace",
+  "ranAt": "2026-12-20T23:08:36.586Z",
+  "cells": [
+    {
+      "version": "0.3.0-rc.2",
+      "family": "modern",
+      "steps": [
+        {
+          "name": "doctor",
+          "ok": true,
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.2)"
+        },
+        {
+          "name": "create",
+          "ok": true,
+          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.2 -> ws-dca21b1d-dc41-4577-86d1-f1c22803351c; the second create returned the same id with created:false (true)"
+        },
+        {
+          "name": "bind",
+          "ok": false,
+          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+        },
+        {
+          "name": "read",
+          "ok": false,
+          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+        },
+        {
+          "name": "write",
+          "ok": false,
+          "detail": "not run: read/write name the SESSION that acts, and a headless farm cell exposes no session route over HTTP"
+        }
+      ],
+      "ok": false
+    }
+  ],
+  "verified": []
+}

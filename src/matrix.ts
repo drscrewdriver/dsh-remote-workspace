@@ -80,15 +80,8 @@ export function planMatrix(versions: readonly string[]): MatrixRow[] {
   return rows
 }
 
-/** A cell is verified only when every required step ran and passed. A throw is a failed step, not a crashed run. */
-export function runCell(row: MatrixRow, runner: CellRunner): Cell {
-  let steps: readonly CellStep[]
-  try {
-    steps = runner.run(row)
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    steps = [{ name: 'doctor', ok: false, detail: `the runner threw before naming a step: ${detail}` }]
-  }
+/** The step list a cell is judged from: named order, missing steps failed, extra steps ignored. */
+function orderedSteps(row: MatrixRow, steps: readonly CellStep[] | undefined): Cell {
   const byName = new Map<StepName, CellStep>()
   for (const step of steps ?? []) {
     if (REQUIRED_STEPS.includes(step.name)) byName.set(step.name, step)
@@ -102,9 +95,49 @@ export function runCell(row: MatrixRow, runner: CellRunner): Cell {
   return { version: row.version, family: row.family, steps: ordered, ok }
 }
 
+/** The detail a throw becomes: one failed step that says why, never a crashed run. */
+function threw(error: unknown): CellStep[] {
+  const detail = error instanceof Error ? error.message : String(error)
+  return [{ name: 'doctor', ok: false, detail: `the runner threw before naming a step: ${detail}` }]
+}
+
+/** A cell is verified only when every required step ran and passed. A throw is a failed step, not a crashed run. */
+export function runCell(row: MatrixRow, runner: CellRunner): Cell {
+  let steps: readonly CellStep[]
+  try {
+    steps = runner.run(row)
+  } catch (error) {
+    steps = threw(error)
+  }
+  return orderedSteps(row, steps)
+}
+
+/** A runner that talks to a real cell does IO: its answer is awaited, never coerced. */
+export interface AsyncCellRunner {
+  run(row: MatrixRow): Promise<readonly CellStep[]> | readonly CellStep[]
+}
+
+/** The awaited twin of runCell: a rejected promise is one failed step, exactly like a throw. */
+export async function runCellAsync(row: MatrixRow, runner: AsyncCellRunner): Promise<Cell> {
+  let steps: readonly CellStep[]
+  try {
+    steps = await runner.run(row)
+  } catch (error) {
+    steps = threw(error)
+  }
+  return orderedSteps(row, steps)
+}
+
 /** Every row, even after a failure: one wall must never hide the versions behind it. */
 export function runMatrix(rows: readonly MatrixRow[], runner: CellRunner): Cell[] {
   return rows.map((row) => runCell(row, runner))
+}
+
+/** The awaited twin of runMatrix: rows run in order, so two cells never share one farm port. */
+export async function runMatrixAsync(rows: readonly MatrixRow[], runner: AsyncCellRunner): Promise<Cell[]> {
+  const cells: Cell[] = []
+  for (const row of rows) cells.push(await runCellAsync(row, runner))
+  return cells
 }
 
 /** Derived, never declared: only a cell whose every step passed counts as verified. */
