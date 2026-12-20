@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 6,
-    "mirrors": 6,
-    "anchors": 29
+    "files": 7,
+    "mirrors": 7,
+    "anchors": 35
   },
   "mirrors": [
     {
@@ -33,6 +33,10 @@
     {
       "src": "src/compat/mount.ts",
       "mirror": "bdd/src/compat/mount.feature"
+    },
+    {
+      "src": "src/hosts.ts",
+      "mirror": "bdd/src/hosts.feature"
     },
     {
       "src": "src/index.ts",
