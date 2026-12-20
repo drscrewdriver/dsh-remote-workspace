@@ -21,8 +21,12 @@
     "CHANGELOG.md"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
-    "client": { "platform": "web" }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
   },
   "scripts": {
     "build": "tsdown",
@@ -33,7 +37,8 @@
     "test:shadow": "node scripts/test-shadow.mjs",
     "gate": "node scripts/verify-gate.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "variant:build": "node scripts/build-variants.mjs"
   },
   "engines": {
     "node": ">=22",
@@ -43,7 +48,9 @@
     "@deepseek-ai/cordis": ">=4.0.0 <5"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/cordis": { "optional": true }
+    "@deepseek-ai/cordis": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
