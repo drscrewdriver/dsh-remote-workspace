@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 17,
-    "mirrors": 17,
-    "anchors": 96
+    "files": 19,
+    "mirrors": 19,
+    "anchors": 108
   },
   "mirrors": [
     {
@@ -75,8 +75,16 @@
       "mirror": "bdd/src/placeholder.feature"
     },
     {
+      "src": "src/session-admission.ts",
+      "mirror": "bdd/src/session-admission.feature"
+    },
+    {
       "src": "src/session-binding.ts",
       "mirror": "bdd/src/session-binding.feature"
+    },
+    {
+      "src": "src/session-hooks.ts",
+      "mirror": "bdd/src/session-hooks.feature"
     },
     {
       "src": "src/workspaces.ts",

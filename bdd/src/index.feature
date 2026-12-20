@@ -3,8 +3,9 @@
 # @bdd-anchor: SERVICE_ID
 # @bdd-anchor: name
 # @bdd-anchor: inject
-# @bdd-anchor: apply
-# @bdd-hash: 2be9612a072d
+# @bdd-anchor: resolveDshHome
+# @bdd-anchor: attachAdmission
+# @bdd-hash: a635c72498e4
 
 Feature: index
   作为本仓维护者
@@ -13,7 +14,7 @@ Feature: index
 
   Scenario: 【现状】index 的导出面与锚点一致
     Given 源码文件 "src/index.ts" 存在于当前工作树
-    And 其导出面包含 `PACKAGE_NAME`、`SERVICE_ID`、`name`、`inject`、`apply`
+    And 其导出面包含 `PACKAGE_NAME`、`SERVICE_ID`、`name`、`inject`、`resolveDshHome`、`attachAdmission`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/index.feature 的锚点与源码导出一一对应
 

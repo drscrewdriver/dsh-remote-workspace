@@ -5,7 +5,7 @@
 # @bdd-anchor: BindAction
 # @bdd-anchor: BindDecision
 # @bdd-anchor: normalizeRemoteCwd
-# @bdd-hash: 700fea3348ce
+# @bdd-hash: b835933edda0
 
 Feature: session-binding
   作为本仓维护者

@@ -5,9 +5,20 @@
  * family the host actually has (`src/compat/mount.ts`). A host with no matching
  * services gets a receipt, not a throw, and the static `inject` list stays empty so
  * a missing optional peer never parks this row as pending.
+ *
+ * Phase 4: the same host is asked to put a session under the workspace its cwd names
+ * (`src/session-admission.ts`, `src/session-hooks.ts`). The ports there are the seam:
+ * a host without `toolExecHosts` keeps session binding OFF with a log line, because
+ * pretending to bind would move a user's files to a directory nobody selected.
  */
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { BindingStore } from './bindings.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
+import { createAdmission } from './session-admission.ts'
+import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
+import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
 
@@ -23,6 +34,84 @@ export const name = 'remote-workspace'
  */
 export const inject: string[] = []
 
+const DSH_HOME_ENV = 'DSH_HOME'
+
+/**
+ * The harness home: `$DSH_HOME` when it names a path, else `~/.dsh`.
+ * @param env - the process environment (injectable for tests).
+ * @returns the absolute home directory.
+ */
+export function resolveDshHome(env: NodeJS.ProcessEnv = process.env): string {
+  const fromEnv = env[DSH_HOME_ENV]
+  if (typeof fromEnv === 'string' && fromEnv.trim() !== '') return fromEnv.trim()
+  return join(homedir(), '.dsh')
+}
+
+/** The two host-service methods session binding needs; both are optional. */
+interface ExecHostService {
+  readonly selectionOf?: (session: unknown) => unknown
+  readonly set?: (session: unknown, target: unknown) => Promise<unknown>
+}
+
+interface AdmissionHost extends HookHost {
+  readonly inject?: (deps: readonly string[], callback: (scoped: Record<string, unknown>) => void) => unknown
+  readonly logger?: { info?: (message: string) => void; warn?: (message: string) => void }
+}
+
+/**
+ * Wire session binding against whichever services this host actually has.
+ *
+ * The binding index is a SNAPSHOT refreshed on mount and whenever a session is
+ * created: a workspace added a second ago is picked up by the next step, and a
+ * stale index can never rename a session mid-turn.
+ * @param ctx - the plugin context.
+ */
+export function attachAdmission(ctx: Context): void {
+  const host = ctx as unknown as AdmissionHost
+  if (typeof host.inject !== 'function' || typeof host.on !== 'function') return
+  // One soft fibre per service pair: a host without exec-host stays bootable.
+  host.inject(['toolExecHosts', 'sessions'], (scoped) => {
+    const execHosts = (scoped.toolExecHosts ?? scoped.execHosts) as ExecHostService | undefined
+    if (execHosts === undefined || typeof execHosts.set !== 'function') {
+      host.logger?.info?.('[remote-workspace] session binding off: this host has no toolExecHosts.set')
+      return
+    }
+    const store = new BindingStore({ dshHome: resolveDshHome() })
+    const sessionById = new Map<string, unknown>()
+    let snapshot: SessionBindingIndex = createSessionBindingIndex([])
+    const refresh = async (): Promise<void> => {
+      try {
+        snapshot = createSessionBindingIndex(await store.list())
+      } catch {
+        // A damaged document is a status fact (`bindings/corrupt`); binding keeps the last good snapshot.
+      }
+    }
+    void refresh()
+    host.on('session/created', (session: unknown) => {
+      const id = sessionIdOf(session)
+      if (id !== null) sessionById.set(id, session)
+      void refresh()
+    })
+    const admission = createAdmission({
+      match: (cwd) => snapshot.match(cwd),
+      selectionOf: (id) => execHosts.selectionOf?.(sessionById.get(id) ?? id),
+      select: async (id, target) => {
+        const session = sessionById.get(id)
+        if (session === undefined) {
+          return { ok: false, error: 'this host has not published the session yet: bind it by opening the workspace again' }
+        }
+        try {
+          await execHosts.set?.(session, { host: target.host, cwd: target.root })
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error) }
+        }
+        return { ok: true }
+      },
+    })
+    attachSessionHooks(host, admission)
+  })
+}
+
 export function apply(ctx: Context): void {
   // The mount decision is a value, not an exception: an unsupported family is a
   // reported fact, and the host keeps running.
@@ -30,4 +119,7 @@ export function apply(ctx: Context): void {
   const detail = result.reason ? `, reason=${result.reason}` : ''
   const message = `[remote-workspace] ${result.mounted ? 'provider mounted' : 'no provider'} (family=${result.family}${detail})`
   ctx.logger?.info?.(message)
+  // Registered outside the mount: a host with a family but no exec-host service
+  // still gets an honest log line instead of a silently local session.
+  attachAdmission(ctx)
 }

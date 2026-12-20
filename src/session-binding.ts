@@ -20,6 +20,8 @@ export interface SessionBindingTarget {
   readonly id: string
   readonly host: string
   readonly placeholder: string
+  /** The remote directory the workspace opens at; `select` forwards it as the cwd. */
+  readonly root?: string
 }
 
 export interface SessionBindingOptions {
@@ -110,11 +112,11 @@ export function createSessionBindingIndex(
   options: SessionBindingOptions = {},
 ): SessionBindingIndex {
   const win32 = options.win32 ?? process.platform === 'win32'
-  const rows: { id: string; host: string; placeholder: string; key: string }[] = []
+  const rows: { id: string; host: string; placeholder: string; root?: string; key: string }[] = []
   for (const row of bindings) {
     const key = compareKey(row.placeholder, win32)
     if (key === null) continue
-    rows.push({ id: row.id, host: row.host, placeholder: row.placeholder, key })
+    rows.push({ id: row.id, host: row.host, placeholder: row.placeholder, root: row.root, key })
   }
   return {
     size: rows.length,
@@ -132,7 +134,7 @@ export function createSessionBindingIndex(
         if (best === undefined || row.key.length > best.key.length) best = row
       }
       if (best === undefined) return null
-      return { id: best.id, host: best.host, placeholder: best.placeholder }
+      return { id: best.id, host: best.host, placeholder: best.placeholder, root: best.root }
     },
   }
 }
