@@ -66,6 +66,16 @@ export interface HostFace {
   readonly create?: (input: { host: string; root: string }) => Promise<unknown>
   /** The claim one session holds; the Session panel section reads only this. */
   readonly bindings?: (sessionId?: string) => Promise<unknown>
+  /** Read-only git status for a repo path the session's root owns; absent means no Changes. */
+  readonly gitStatus?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** Read-only git diff for one path under that root. */
+  readonly gitDiff?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** Read one bound file; absent leaves the panel a listing and no editor. */
+  readonly read?: (sessionId: string, path: string) => Promise<unknown>
+  /** Save it under the version that was read. */
+  readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
+  /** Search one bound directory; the query is data, never a command. */
+  readonly search?: (sessionId: string, path: string, query: string, limit?: number) => Promise<unknown>
 }
 
 /** The page's copy, one dictionary per rendering. */

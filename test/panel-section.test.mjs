@@ -54,9 +54,21 @@ test('no listing is asked for before a claim names a host and a root', () => {
 
 test('apply() binds the listing alongside the claim, both from the Host face', () => {
   const src = read(ENTRY, '')
-  assert.match(src, /inject: \(\) => \(\{ bindings: face\.bindings, browse: face\.browse, read: face\.read, write: face\.write \}\)/)
+  assert.match(src, /inject: \(\) => \(\{/)
+  for (const key of ['bindings', 'browse', 'read', 'write', 'gitStatus', 'gitDiff']) {
+    assert.match(src, new RegExp('\\b' + key + ': face\\.' + key), key + ' must come from the Host face')
+  }
   // The editor rides the same binding: a section that could open a file without the
   // claim it was given would be a second way into the workspace.
+})
+
+test('the Changes view reads git by the SESSION, and shows the Host truncation', () => {
+  const src = read(SECTION, '.tsx')
+  assert.match(src, /status\(sessionId, root\)/)
+  assert.match(src, /diffRead\(sessionId, repoPath\)/)
+  assert.match(src, /changes\.truncated/)
+  // A refusal sets no view: an empty row list would read as a clean worktree.
+  assert.match(src, /setChanges\(null\)/)
 })
 
 test('opening a file names the SESSION, never a root the page picked', () => {

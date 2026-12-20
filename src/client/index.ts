@@ -86,7 +86,14 @@ export function apply(ctx: ClientContext): void {
         order: 60,
         label: DEFAULT_LABEL,
         priority: -100,
-        inject: () => ({ bindings: face.bindings, browse: face.browse, read: face.read, write: face.write }),
+        inject: () => ({
+          bindings: face.bindings,
+          browse: face.browse,
+          read: face.read,
+          write: face.write,
+          gitStatus: face.gitStatus,
+          gitDiff: face.gitDiff,
+        }),
       },
       RemoteWorkspaceSection,
     )
@@ -130,6 +137,16 @@ function hostFace(ctx: ClientContext): HostFace {
       const bridge = bridgeFace()
       if (typeof bridge.write !== 'function') throw Object.assign(new Error('this page cannot save a remote file'), { code: 'bridge/unavailable' })
       return bridge.write(sessionId, path, text, version)
+    },
+    gitStatus: async (sessionId, repoPath) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.gitStatus !== 'function') throw Object.assign(new Error('this page cannot read git'), { code: 'bridge/unavailable' })
+      return bridge.gitStatus(sessionId, repoPath)
+    },
+    gitDiff: async (sessionId, repoPath) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.gitDiff !== 'function') throw Object.assign(new Error('this page cannot read git'), { code: 'bridge/unavailable' })
+      return bridge.gitDiff(sessionId, repoPath)
     },
   }
 }

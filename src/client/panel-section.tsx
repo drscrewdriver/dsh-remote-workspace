@@ -22,6 +22,7 @@
 import { createElement, useEffect, useState } from 'react'
 import { Generation } from './dir-model.ts'
 import { Draft } from './explorer-model.ts'
+import { changesOf, diffOf, type ChangesView } from './changes-model.ts'
 import { DEFAULT_LABEL, entriesOf, entryRowsOf, sectionOf, type PanelEntry, type PanelSection } from './panel-model.ts'
 
 /** One file as the bridge read it: what the editor holds. */
@@ -41,6 +42,10 @@ export interface PanelSectionProps {
   readonly read?: (sessionId: string, path: string) => Promise<unknown>
   /** Save it under the version that was read; a conflict throws with the latest attached. */
   readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
+  /** Read-only git status for the workspace root; absent leaves the section without Changes. */
+  readonly gitStatus?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** Read-only git diff for one path under that root. */
+  readonly gitDiff?: (sessionId: string, repoPath: string) => Promise<unknown>
 }
 
 /** Rows the bridge answered with, narrowed without trusting any field blindly. */
@@ -84,10 +89,14 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
   const [opened, setOpened] = useState<OpenedFile | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
+  const [changes, setChanges] = useState<ChangesView | null>(null)
+  const [diff, setDiff] = useState<{ readonly path: string; readonly text: string; readonly truncated: boolean } | null>(null)
   const [gen] = useState(() => new Generation())
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
   const ask = props.bindings
   const list = props.browse
+  const status = props.gitStatus
+  const diffRead = props.gitDiff
   const read = props.read
   const write = props.write
   useEffect(() => {
@@ -137,6 +146,34 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
         }
         setOpened({ path, draft: new Draft(as) })
         setRevision((n: number) => n + 1)
+      } catch (error) {
+        setNotice(sentenceOf(error))
+      }
+    })()
+  }
+  const loadChanges = (): void => {
+    if (typeof status !== 'function' || host === '' || root === '') return
+    setNotice(null)
+    void (async () => {
+      try {
+        setChanges(changesOf(await status(sessionId, root)))
+      } catch (error) {
+        setChanges(null)
+        setNotice(sentenceOf(error))
+      }
+    })()
+  }
+  const loadDiff = (repoPath: string): void => {
+    if (typeof diffRead !== 'function') return
+    setNotice(null)
+    void (async () => {
+      try {
+        const as = diffOf(await diffRead(sessionId, repoPath))
+        if (as === null) {
+          setNotice('unreadable: this diff cannot be shown')
+          return
+        }
+        setDiff({ path: repoPath, ...as })
       } catch (error) {
         setNotice(sentenceOf(error))
       }
@@ -238,6 +275,9 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
         { key: 'refresh', type: 'button', onClick: () => setTick((n: number) => n + 1) },
         section.label,
       ),
+      typeof status === 'function'
+        ? createElement('button', { key: 'changes', type: 'button', onClick: loadChanges }, 'Changes')
+        : null,
     ),
     ...rowsOut.map((row) =>
       createElement('div', { key: `${row.detail}:${row.title}`, title: `${row.detail}:${row.title}` }, row.title),
@@ -251,6 +291,38 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
           )
         : null,
     ).filter((node) => node !== null),
+    changes === null
+      ? null
+      : createElement(
+          'div',
+          { key: 'changes-view', className: 'dsh-remote-workspace-changes' },
+          createElement(
+            'div',
+            { key: 'branch' },
+            (changes.branch === '' ? 'no branch' : changes.branch) +
+              (changes.ahead + changes.behind === 0 ? '' : ' +' + changes.ahead + ' -' + changes.behind),
+          ),
+          ...changes.rows.map((row, index) =>
+            createElement(
+              'button',
+              { key: 'change:' + index, type: 'button', onClick: () => loadDiff(pathOf(root, row.path)) },
+              row.state + ' ' + row.path,
+            ),
+          ),
+          changes.truncated
+            ? createElement('div', { key: 'cut' }, 'the list was cut at the ceiling')
+            : null,
+        ),
+    diff === null
+      ? null
+      : createElement(
+          'pre',
+          { key: 'diff', className: 'dsh-remote-workspace-diff' },
+          (diff.truncated ? '... diff truncated ...' + String.fromCharCode(10) : '') +
+            diff.path +
+            String.fromCharCode(10) +
+            diff.text,
+        ),
     notice === null ? null : createElement('div', { key: 'notice' }, notice),
     ...editor,
   )

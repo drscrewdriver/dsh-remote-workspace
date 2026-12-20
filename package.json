@@ -30,7 +30,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
     "test": "node --test \"test/*.test.mjs\"",
     "bdd:gen": "node scripts/gen-bdd-shadow.mjs --init && node scripts/gen-bdd-shadow.mjs --write",
     "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",

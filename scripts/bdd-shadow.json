@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 35,
-    "mirrors": 35,
-    "anchors": 200
+    "files": 36,
+    "mirrors": 36,
+    "anchors": 205
   },
   "mirrors": [
     {
@@ -25,6 +25,10 @@
     {
       "src": "src/client/bridge.ts",
       "mirror": "bdd/src/client/bridge.feature"
+    },
+    {
+      "src": "src/client/changes-model.ts",
+      "mirror": "bdd/src/client/changes-model.feature"
     },
     {
       "src": "src/client/create-model.ts",
