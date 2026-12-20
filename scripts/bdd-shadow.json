@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 26,
-    "mirrors": 26,
-    "anchors": 150
+    "files": 27,
+    "mirrors": 27,
+    "anchors": 156
   },
   "mirrors": [
     {
@@ -45,6 +45,10 @@
     {
       "src": "src/client/index.ts",
       "mirror": "bdd/src/client/index.feature"
+    },
+    {
+      "src": "src/client/link-model.ts",
+      "mirror": "bdd/src/client/link-model.feature"
     },
     {
       "src": "src/compat/doctor.ts",
