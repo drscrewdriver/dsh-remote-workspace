@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 34,
-    "mirrors": 34,
-    "anchors": 194
+    "files": 35,
+    "mirrors": 35,
+    "anchors": 200
   },
   "mirrors": [
     {
@@ -89,6 +89,10 @@
     {
       "src": "src/files.ts",
       "mirror": "bdd/src/files.feature"
+    },
+    {
+      "src": "src/git-read.ts",
+      "mirror": "bdd/src/git-read.feature"
     },
     {
       "src": "src/hosts.ts",
