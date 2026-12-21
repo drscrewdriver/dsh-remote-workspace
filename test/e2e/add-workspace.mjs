@@ -87,8 +87,11 @@ async function main() {
       await sleep(1500)
       const rowsAfter = await page.eval(rowsOf)
       check('cancelling creates no workspace', rowsAfter === rowsBefore, 'before=' + rowsBefore + ' after=' + rowsAfter)
+      // With real pointer input the cancel button is REACHABLE: the owner closes the hole
+      // (findings 18: before the overlay, a real click landed on the sidebar behind and the
+      // flow lingered). Unmounted is the expected end; a still-mounted flow must be idle.
       const commitPhase = await page.eval('document.querySelector(' + JSON.stringify(FLOW) + ').getAttribute("data-commit-phase")').catch(() => 'gone')
-      check('cancelling leaves the commit idle', commitPhase === 'idle', commitPhase)
+      check('cancelling dismisses the flow (or leaves its commit idle)', commitPhase === 'gone' || commitPhase === 'idle', commitPhase)
       const created = await page.eval('document.querySelectorAll(' + JSON.stringify(FLOW + ' [data-role=created]') + ').length')
       check('cancelling reports no creation', created === 0, String(created))
     }

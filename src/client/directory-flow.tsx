@@ -159,6 +159,31 @@ export const COPY: Readonly<Record<'zh' | 'en', FlowCopy>> = {
  * @param props - owner conversation plus the bound Host face and copy.
  * @returns the page element, or null while closed.
  */
+/**
+ * Inline styles, not a CSS file: the client bundle ships one CJS closure and the Host
+ * injects no stylesheet of ours. Fixed + high z-index escapes the sidebar header's clip.
+ */
+const FLOW_OVERLAY_STYLE = {
+  position: 'fixed' as const,
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+  zIndex: 2147483000,
+  display: 'flex',
+  flexDirection: 'column' as const,
+  gap: '8px',
+  minWidth: '320px',
+  maxWidth: 'min(640px, calc(100vw - 32px))',
+  maxHeight: 'calc(100vh - 48px)',
+  overflow: 'auto' as const,
+  padding: '16px 20px',
+  background: '#ffffff',
+  color: '#1f2328',
+  border: '1px solid #d0d7de',
+  borderRadius: '10px',
+  boxShadow: '0 12px 40px rgba(0, 0, 0, 0.25)',
+}
+
 export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { face: HostFace; copy: FlowCopy }) {
   const [view, setView] = useState<FlowView>(CLOSED)
   const [dir, setDir] = useState<DirView>(DIR_IDLE)
@@ -290,6 +315,11 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
   return createElement(
     'div',
     {
+      // The Host mounts this hole inline inside the sidebar's section header (overflow hidden,
+      // ~36px tall), so an unstyled dialog is clipped to a strip and a real mouse click lands
+      // on the rows behind it -- a person could not press any of its buttons (findings 18).
+      // A fixed overlay of our own lifts it out of that clip so hit testing reaches us.
+      style: FLOW_OVERLAY_STYLE,
       role: 'dialog',
       'aria-modal': 'true',
       'aria-label': copy.title,

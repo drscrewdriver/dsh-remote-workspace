@@ -117,3 +117,14 @@ test('the page renders nothing while closed and keeps its own generation token',
   assert.match(source, /data-chosen-host/)
   assert.match(source, /aria-pressed/)
 })
+
+test('the dialog is a fixed overlay: the sidebar header clip must not swallow real clicks', () => {
+  // findings 18: the host mounts this hole inside the sidebar's section header (overflow
+  // hidden, ~36px). Without a fixed surface the buttons sit under the sidebar rows, so a
+  // real mouse press lands elsewhere and only el.click() in tests could reach them.
+  const source = readFileSync(new URL('../src/client/directory-flow.tsx', import.meta.url), 'utf8')
+  assert.match(source, /style: FLOW_OVERLAY_STYLE,/)
+  assert.match(source, /const FLOW_OVERLAY_STYLE = \{/)
+  assert.match(source, /position: 'fixed' as const/)
+  assert.match(source, /zIndex: 2147483000/)
+})
