@@ -5,7 +5,7 @@
 # @bdd-anchor: HostServiceLike
 # @bdd-anchor: HostFallback
 # @bdd-anchor: normalizeHosts
-# @bdd-hash: cb7b6978846e
+# @bdd-hash: cc8edd11c8f9
 
 Feature: hosts
   作为本仓维护者

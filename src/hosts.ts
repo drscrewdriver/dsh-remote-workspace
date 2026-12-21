@@ -98,31 +98,44 @@ export function listHosts(
   fallback?: HostFallback,
 ): HostsResult {
   const source: HostSource = family === 'modern' ? 'exec-host' : family === 'compat-0.2' ? 'ssh-config' : 'none'
-  if (source === 'none') return { hosts: [], source }
-  if (typeof service?.listHosts !== 'function') {
-    // No host service: the only remaining honest source is the user's own ssh config, and
-    // only when this deployment injected one. A host that answers is never overridden.
-    if (typeof fallback?.sshConfig !== 'function') return { hosts: [], source: 'none' }
+  // An unsupported family means the HOST mounts nothing we can drive -- but the picker
+  // reads the USER's own `~/.ssh/config`, which is the user's data and not the Host's
+  // feature. So the fallback is still offered; `source` says which file answered.
+  if (source === 'none' && typeof fallback?.sshConfig !== 'function') return { hosts: [], source }
+  const readService = service?.listHosts
+  const asked = typeof readService === 'function'
+  let answered: HostEntry[] = []
+  if (asked) {
     try {
-      const read = fallback.sshConfig()
-      return {
-        hosts: namesToEntries(read.hosts),
-        source: 'ssh-config',
-        ...(typeof read.error === 'string' ? { error: read.error } : {}),
-      }
+      answered = normalizeHosts(readService.call(service))
     } catch (error) {
+      // An unreadable host service is a fact the picker must survive: an empty list beats
+      // a crash, and the message rides along for the log line. A wall is never papered
+      // over by the fallback -- that would hide the real failure.
       return {
         hosts: [],
         source: 'none',
         error: error instanceof Error ? error.message : String(error),
       }
     }
+    // A service that NAMES hosts is never overridden. An empty answer names none, so the
+    // user's own ssh config may still answer: a service existing is not the same as a
+    // service having hosts (a 0.3 cell's exec-host store starts empty -- findings 15).
+    if (answered.length > 0) return { hosts: answered, source }
+  }
+  if (typeof fallback?.sshConfig !== 'function') {
+    // Nothing answered and nothing may: no service at all reads as `none`, an empty
+    // service keeps the family's own name so the caller can tell the two apart.
+    return asked ? { hosts: answered, source } : { hosts: [], source: 'none' }
   }
   try {
-    return { hosts: normalizeHosts(service.listHosts()), source }
+    const read = fallback.sshConfig()
+    return {
+      hosts: namesToEntries(read.hosts),
+      source: 'ssh-config',
+      ...(typeof read.error === 'string' ? { error: read.error } : {}),
+    }
   } catch (error) {
-    // An unreadable ssh config is a fact the picker must survive: an empty list beats
-    // a crash, and the message rides along for the log line.
     return {
       hosts: [],
       source: 'none',

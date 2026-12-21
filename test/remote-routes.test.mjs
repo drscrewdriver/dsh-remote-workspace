@@ -39,11 +39,14 @@ class Req extends EventEmitter {
 }
 
 function res() {
+  const emitter = new EventEmitter()
   return {
     statusCode: 0,
     headers: {},
     body: '',
     writableEnded: false,
+    on(event, listener) { emitter.on(event, listener); return this },
+    emit(event) { emitter.emit(event) },
     setHeader(name, value) { this.headers[name] = value },
     end(body) { this.body = body === undefined ? '' : body; this.writableEnded = true },
   }
@@ -176,10 +179,43 @@ test('a caller that closes mid-listing aborts the browse signal', async () => {
   queueMicrotask(() => req.emit('data', JSON.stringify({ op: 'browse', host: 'build-1' })))
   queueMicrotask(() => req.emit('end'))
   await ready
-  req.emit('close')
+  // The REQUEST closing is not the caller leaving: it fires once the body is consumed.
+  // The response closing before it ended is (findings 17).
+  out.emit('close')
   await pending
   assert.equal(seen.length, 2)
   assert.equal(seen[0].aborted, false, 'the signal starts clear')
   assert.equal(seen[1].aborted, true, 'the close event reached the browse call')
   assert.equal(JSON.parse(out.body).code, 'cancelled')
+})
+
+test('a request whose body was consumed closes is NOT a cancel: the browse still ran', async () => {
+  // findings 17: Node emits `close` on the request as soon as its body has been read.
+  // Listening to it there cancelled every browse before the ssh child ever started --
+  // the live cell answered `cancelled before it started` for every path. The negative
+  // control is `req.on('close', onGone)`: it reds on the assertion below.
+  const { routes, webServer } = server()
+  const seen = []
+  let release
+  const ready = new Promise((resolve) => { release = resolve })
+  const value = {
+    hosts: () => ['build-1'],
+    browse: (request) => new Promise((resolve) => {
+      seen.push({ aborted: request.signal.aborted })
+      request.signal.addEventListener('abort', () => seen.push({ aborted: true }))
+      release()
+      setTimeout(() => resolve({ ok: true, host: request.host, path: '/', entries: [] }), 20)
+    }),
+  }
+  registerRemoteRoutes(webServer, value)
+  const req = new Req('POST')
+  const out = res()
+  const pending = routes[0].handler(req, out)
+  queueMicrotask(() => req.emit('data', JSON.stringify({ op: 'browse', host: 'build-1' })))
+  queueMicrotask(() => req.emit('end'))
+  await ready
+  req.emit('close')
+  await pending
+  assert.deepEqual(seen, [{ aborted: false }], 'consuming the body is not the caller leaving')
+  assert.equal(JSON.parse(out.body).ok, true)
 })

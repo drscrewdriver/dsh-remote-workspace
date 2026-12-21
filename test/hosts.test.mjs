@@ -73,11 +73,18 @@ test('a host service that answers is never overridden by the fallback', () => {
   assert.deepEqual(r.hosts.map((h) => h.name), ['from-host'])
 })
 
-test('an unsupported family gets no fallback either: this host cannot mount the feature', () => {
+test('an unsupported family still lists the user own ssh config: that file is the user data', () => {
+  // findings 16: a stock 0.3 cell registers no exec-host service at all, so the family is
+  // 'unsupported'. The picker reads the USER's ~/.ssh/config -- not the Host's feature -- so
+  // refusing here left every stock cell with a blank picker. The negative control is the
+  // old `if (source === 'none') return ...` guard: it reds on the line below.
   const r = listHosts(undefined, 'unsupported', { sshConfig: () => ({ hosts: ['b'] }) })
-  assert.deepEqual(r, { hosts: [], source: 'none' })
+  assert.deepEqual(r, { hosts: [{ name: 'b' }], source: 'ssh-config' })
 })
 
+test('an unsupported family with no fallback injected is still an empty list', () => {
+  assert.deepEqual(listHosts(undefined, 'unsupported'), { hosts: [], source: 'none' })
+})
 test('a fallback that reports a read failure keeps the reason and an empty list', () => {
   const r = listHosts(undefined, 'modern', { sshConfig: () => ({ hosts: [], error: 'permission denied' }) })
   assert.deepEqual(r.hosts, [])
@@ -90,4 +97,18 @@ test('a fallback that throws is an empty list with a reason, never a crash', () 
   assert.deepEqual(r.hosts, [])
   assert.equal(r.source, 'none')
   assert.equal(r.error, 'no home')
+})
+
+test('an empty answer is not an answer: the user own ssh config still fills the picker', () => {
+  // findings 15: a 0.3 cell now CAN mount exec-host, and its host store starts empty.
+  // Treating that empty answer as final leaves the picker blank while the user visibly
+  // has ssh aliases. The negative control is `if (asked) return ...`: that reds here.
+  const r = listHosts({ listHosts: () => [] }, 'modern', { sshConfig: () => ({ hosts: ['wslremote'] }) })
+  assert.equal(r.source, 'ssh-config')
+  assert.deepEqual(r.hosts.map((h) => h.name), ['wslremote'])
+})
+
+test('an empty answer with no fallback keeps the family name, so the caller can tell', () => {
+  assert.deepEqual(listHosts({ listHosts: () => [] }, 'modern'), { hosts: [], source: 'exec-host' })
+  assert.deepEqual(listHosts({ listHosts: () => [] }, 'compat-0.2'), { hosts: [], source: 'ssh-config' })
 })

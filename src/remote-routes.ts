@@ -35,6 +35,8 @@ export interface RequestLike {
 export interface ResponseLike {
   statusCode?: number
   readonly writableEnded?: boolean
+  /** Only used to hear the caller leave: `close` before the response ended is a cancel. */
+  readonly on?: (event: string, listener: () => void) => unknown
   setHeader?: (name: string, value: string) => unknown
   end?: (body?: string) => unknown
 }
@@ -111,7 +113,10 @@ async function answer(req: RequestLike, res: ResponseLike, deps: RemoteApiDeps, 
     if (!settled && res.writableEnded !== true) controller.abort()
   }
   req.on?.('aborted', onGone)
-  req.on?.('close', onGone)
+  // `req` 'close' fires as soon as the body has been consumed, which is NOT a cancel;
+  // the caller leaving is the RESPONSE closing before it had ended. Listening on the
+  // request there aborted every browse before it started (findings 17).
+  res.on?.('close', onGone)
   const body = await readBody(req, maxBodyBytes)
   if (body.kind === 'too-large') {
     settled = true
