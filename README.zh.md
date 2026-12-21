@@ -3,9 +3,9 @@
 给 DeepSeek Harness 增加远程工作区：浏览远端主机目录、把远端目录添加为工作区、
 按 cwd 自动绑定会话、直接读写远端文件——本地不镜像任何用户文件。
 
-> 状态：`0.1.0` 稳定版，已在真实宿主格上跑通。
+> 状态：`0.2.0-rc.1` 候选版（v0.2 远端终端），已在真实宿主格上跑通。
 > 最近一次本地门禁：`size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
-> 全 PASS（`6 passed, 0 failed`），测试 `437 pass / 0 fail / 6 skip`（6 个 skip 是
+> 全 PASS（`6 passed, 0 failed`），测试 `450 pass / 0 fail / 6 skip`（6 个 skip 是
 > 需要真 sshd 的 `test:live` 用例，用 `npm run test:live` 单独跑）。宿主覆盖：六格 ——
 > `0.3.0-alpha.1`、`0.3.0-rc.1`…`0.3.0-rc.4`（modern）与 `0.2.3-alpha.4`（compat-0.2），
 > 每格 doctor → create → bind → read → write 全绿（`evidence/matrix.json`）。
@@ -52,18 +52,20 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
 - **不提供远端 `@` 补全。** 本版宿主没有输入框补全的接缝（`chatFileMentions` 只解析闭轮
   正文里的文件链接，不喂输入面板），本插件不 monkey-patch 一个。远端路径通过工作区页面与
   文件链接进入。
-- **远端终端只到位围栏，未接线。** `src/launcher-fence.ts` 已能判定某 cwd 是否可起远端
-  shell 并恰好产出 `ssh -t -- <host>`；但宿主 terminal-controller 的 `create()` 只收
-  「发现出来的 `shellPath`」，没有 argv/cwd 覆盖字段，因此在宿主给出该接缝之前无法按
-  binding 起终端。`bash` 工具另走宿主 exec-host 通道：在真实 `0.3.0-rc.4`
-  宿主格上，绑定会话的 `bash pwd` 已返回远端根；仅终端页签入口待该接缝。
+- **远端终端走插件自有的 ssh PTY 通道。** 宿主 terminal-controller 每次只收一个「发现出来的
+  `shellPath`」（没有 argv/cwd），因此对已绑定会话由插件自己拉起 ssh 子进程 ——
+  `ssh -tt -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -- <host>
+  "cd -- '<root>' && exec \"${SHELL:-/bin/sh}\" -i"` —— 目标与 root 只来自由围栏放行的
+  binding；输出经 `terminalOpen/Poll/Input/Close` 走既有 POST 桥。面板上的 `Terminal`
+  按钮只渲染纯文本行（剥 ANSI/OSC、折叠 CR/退格）：不做颜色、光标寻址与全屏 TUI。
+  `@` 补全仍等宿主接缝。
 - **浏览器 e2e 走 CDP 直驱活格。** `test/e2e/cdp.mjs` 是无依赖的 Chrome DevTools
   Protocol 驱动（不用 playwright）。脚本 `add-workspace.mjs`（12/12）、
-  `remote-files.mjs`（19/19）、`local-viewer.mjs`（装有插件时 7/7）与
-  `uninstall.mjs`（5/5）驱动真实 `0.3.0-rc.4` 格。
-- **已发布 npm。** `0.1.0` 是稳定版，`latest` 指向它。预发布各自保留标签：
-  `0.1.0-alpha.0`（`alpha`）、`0.1.0-rc.2`（`rc`），compat 变体 `0.1.0-compat.1`
-  （`compat-0.2`）。
+  `remote-files.mjs`（19/19）、`local-viewer.mjs`（装有插件时 7/7）、
+  `remote-terminal.mjs`（11/11）与 `uninstall.mjs`（5/5）驱动真实 `0.3.0-rc.4` 格。
+- **已发布 npm。** `0.1.0` 是稳定版（`latest`）；`0.2.0-rc.1` 是 `rc` 标签的候选版，
+  预览 v0.2 远端终端。更早的预发布保留各自标签：`0.1.0-alpha.0`（`alpha`）、
+  `0.1.0-rc.2`，以及 compat 变体 `0.1.0-compat.1`（`compat-0.2`）。
 
 ## 验证
 

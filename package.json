@@ -1,6 +1,6 @@
 {
   "name": "@drscrewdriver/dsh-remote-workspace",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "description": "Remote workspaces for DeepSeek Harness: browse a remote host, add a remote directory as a workspace backed by a placeholder in $DSH_HOME, auto-bind sessions by cwd, and read/write remote files. Never mirrors user files, never auto-selects a host, never replaces the built-in file tree.",
   "type": "module",
   "license": "MIT",

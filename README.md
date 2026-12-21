@@ -4,9 +4,9 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.1.0` stable release, working on real host cells.
+> Status: `0.2.0-rc.1` release candidate (v0.2 remote terminal), working on real host cells.
 > Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
-> all PASS (`6 passed, 0 failed`), tests `437 pass / 0 fail / 6 skip` (the six
+> all PASS (`6 passed, 0 failed`), tests `450 pass / 0 fail / 6 skip` (the six
 > skips are the `test:live` cases that need a real sshd; run them with
 > `npm run test:live`). Host coverage: six cells — `0.3.0-alpha.1`,
 > `0.3.0-rc.1`…`0.3.0-rc.4` (modern) and `0.2.3-alpha.4` (compat-0.2) — each ran
@@ -65,20 +65,24 @@ tree and verified on `0.2.3-alpha.4`.
   version (`chatFileMentions` resolves prose links for a closing Turn; it does not
   feed the input palette), so the plugin does not patch one in. Remote paths are
   reachable through the workspace pages and file links instead.
-- **Remote terminal is fenced, not wired.** `src/launcher-fence.ts` decides
-  whether a cwd may start a remote shell and yields exactly `ssh -t -- <host>`, but
-  the host terminal controller accepts only a discovered `shellPath` per request —
-  no argv/cwd override — so no binding-driven terminal can be opened until that
-  seam exists. The `bash` tool has its own working path through the Host's
-  exec-host: on a live `0.3.0-rc.4` farm cell a bound session's `bash pwd`
-  answers the remote root. Only the terminal UI entry waits for that seam.
+- **Remote terminal runs on the plugin's own ssh PTY channel.** The Host
+  terminal-controller accepts only a discovered `shellPath` per request (no
+  argv/cwd), so for a bound session the plugin opens its own ssh child —
+  `ssh -tt -o BatchMode=yes -o ConnectTimeout=10 -o LogLevel=ERROR -- <host>
+  "cd -- '<root>' && exec \"${SHELL:-/bin/sh}\" -i"` — from a fenced allow verdict
+  and streams it through `terminalOpen/Poll/Input/Close`. The panel's `Terminal`
+  button renders plain lines only (ANSI/OSC stripped, CR/backspace folded): no
+  colors, cursor addressing or full-screen TUIs. `@` completion still waits for a
+  Host seam.
 - **Browser e2e runs over CDP against a live farm cell.** `test/e2e/cdp.mjs` is a
   dependency-free Chrome DevTools Protocol driver (no playwright). The scripts
   `add-workspace.mjs` (12/12), `remote-files.mjs` (19/19), `local-viewer.mjs`
-  (7/7 installed phase) and `uninstall.mjs` (5/5) drive a real `0.3.0-rc.4` cell.
-- **Published on npm.** `0.1.0` is the stable release and `latest` points at it.
-  Prereleases keep their own tags: `0.1.0-alpha.0` (`alpha`), `0.1.0-rc.2` (`rc`),
-  and the compat variant `0.1.0-compat.1` (`compat-0.2`).
+  (7/7 installed phase), `remote-terminal.mjs` (11/11) and `uninstall.mjs` (5/5)
+  drive a real `0.3.0-rc.4` cell.
+- **Published on npm.** `0.1.0` is the stable release (`latest`); the `0.2.0-rc.1`
+  release candidate is the `rc` tag and previews the v0.2 remote terminal. Older
+  prereleases keep their tags: `0.1.0-alpha.0` (`alpha`), `0.1.0-rc.2`, and the
+  compat variant `0.1.0-compat.1` (`compat-0.2`).
 
 ## Verification
 

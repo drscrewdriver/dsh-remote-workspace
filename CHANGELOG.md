@@ -6,6 +6,50 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] - 2026-12-22
+
+v0.2 release candidate: the remote terminal arrives on the plugin's own fenced ssh
+PTY channel (plan B1), because the Host terminal-controller exposes no per-session
+argv/cwd seam. Nothing in the Host is modified; no frontend dependency was added.
+
+### Added
+
+- **Remote terminal for bound sessions.** A `Terminal` button on the Remote
+  workspace section opens the plugin's own terminal view (`src/client/terminal-view.tsx`).
+  The Host launches the user's ssh as `ssh -tt -o BatchMode=yes -o ConnectTimeout=10
+  -o LogLevel=ERROR -- <host> "cd -- '<root>' && exec \"${SHELL:-/bin/sh}\" -i"`,
+  built only from a fenced allow verdict (`src/launcher-fence.ts` `terminalSshArgv`).
+  Output streams through the existing POST bridge as four new ops
+  (`terminalOpen`/`terminalPoll`/`terminalInput`/`terminalClose`), with an absolute-cursor
+  log capped at 256 KiB, bounded input (4096 chars per write), one child per session
+  and cleanup on close/disable (`src/terminal-hub.ts`, `src/terminal-spawn.ts`).
+- **Plain ANSI folding without a new dependency** (`src/client/terminal-text.ts`):
+  CSI/OSC stripped, carriage-return redraws and backspaces folded, tabs expanded.
+  This is a line-oriented terminal, not a full VT emulator.
+
+### Safety
+
+- Local and unbound sessions render no terminal section, no Terminal button and no
+  terminal view; the built-in local terminal is untouched.
+- `terminalOpen`/`terminalPoll` with a session that holds no claim answer `not-bound`
+  before any process starts; foreign terminal ids answer `not-yours`.
+- A denied fence never builds argv; the host after `--` and a single-quoted remote root
+  come from the binding, never from browser text.
+
+### Verified
+
+- `npm run gate` 6/6 (size/build/typecheck/bdd 45 mirrors/test-shadow 45 exercised/test).
+- Unit suite 456 tests: 450 pass, 0 fail, 6 skip (the sshd-only live cases).
+- New unit suites: `test/terminal-hub.test.mjs` (10) and `test/terminal-view.test.mjs` (3).
+- Real host cell `0.3.0-rc.4` + WSL OpenSSH sshd: `test/e2e/remote-terminal.mjs` 11/11
+  (bound session `pwd` printed `/home/joshua/rw-e2e`; local session stayed clean).
+
+### Known limitations
+
+- The terminal renders plain lines only: colors, cursor addressing and full-screen
+  TUIs are out of scope. Composer `@` completion still waits for a Host seam.
+
+
 ## [0.1.0] - 2026-12-21
 
 First stable release. The plugin turns a remote SSH directory into a native DSH
