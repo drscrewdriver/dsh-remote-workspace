@@ -28,6 +28,7 @@ import { createSessionBindingIndex, type SessionBindingIndex } from './session-b
 import { createSshFilesAdapter } from './ssh-files.ts'
 import { createSshRunner, isUsableHost } from './transport.ts'
 import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
+import { createSessionRegistry, type SessionRegistry } from './session-registry.ts'
 import { createWorkspaces, type WorkspaceRegistryLike } from './workspaces.ts'
 
 export const PACKAGE_NAME = '@drscrewdriver/dsh-remote-workspace'
@@ -80,7 +81,7 @@ interface AdmissionHost extends HookHost {
  * stale index can never rename a session mid-turn.
  * @param ctx - the plugin context.
  */
-export function attachAdmission(ctx: Context): void {
+export function attachAdmission(ctx: Context, registry: SessionRegistry = createSessionRegistry()): void {
   const host = ctx as unknown as AdmissionHost
   if (typeof host.inject !== 'function' || typeof host.on !== 'function') return
   // One soft fibre per service pair: a host without exec-host stays bootable.
@@ -91,7 +92,6 @@ export function attachAdmission(ctx: Context): void {
       return
     }
     const store = new BindingStore({ dshHome: resolveDshHome() })
-    const sessionById = new Map<string, unknown>()
     let snapshot: SessionBindingIndex = createSessionBindingIndex([])
     const refresh = async (): Promise<void> => {
       try {
@@ -106,8 +106,8 @@ export function attachAdmission(ctx: Context): void {
     // and not only for the two binding hooks.
     const owned: (() => void)[] = []
     const tracked = host.on('session/created', (session: unknown) => {
-      const id = sessionIdOf(session)
-      if (id !== null) sessionById.set(id, session)
+      // The OBJECT is what the Host's selectionOf/set take; keep it for both halves.
+      registry.remember(session)
       void refresh()
     })
     if (typeof tracked === 'function') owned.push(tracked as () => void)
@@ -115,9 +115,14 @@ export function attachAdmission(ctx: Context): void {
       match: (cwd) => snapshot.match(cwd),
       // The snapshot is the authority: a workspace removed a moment ago is gone here too.
       knownWorkspaceIds: () => snapshot.workspaceIds(),
-      selectionOf: (id) => execHosts.selectionOf?.(sessionById.get(id) ?? id),
+      // Never hand the id where the Host's service expects the Session: the real
+      // toolExecHosts throws on a string (findings 18). Unpublished means no selection.
+      selectionOf: (id) => {
+        const session = registry.objectOf(id)
+        return session === undefined ? undefined : execHosts.selectionOf?.(session)
+      },
       select: async (id, target) => {
-        const session = sessionById.get(id)
+        const session = registry.objectOf(id)
         if (session === undefined) {
           return { ok: false, error: 'this host has not published the session yet: bind it by opening the workspace again' }
         }
@@ -167,7 +172,7 @@ interface BridgeHost extends ServiceProbe {
  * a silently empty directory.
  * @param ctx - the plugin context.
  */
-export function attachRemoteApi(ctx: Context): void {
+export function attachRemoteApi(ctx: Context, registry: SessionRegistry = createSessionRegistry()): void {
   const host = ctx as unknown as BridgeHost
   if (typeof host.inject !== 'function') return
   host.inject(['webServer'], (scoped) => {
@@ -221,7 +226,15 @@ export function attachRemoteApi(ctx: Context): void {
         | { readonly selectionOf?: (session: unknown) => unknown }
         | undefined
       if (typeof service?.selectionOf !== 'function') return null
-      const selection = service.selectionOf(sessionId) as { host?: unknown; cwd?: unknown; root?: unknown } | null | undefined
+      // The page sends an id; the Host's service takes the Session object itself.
+      const session = registry.objectOf(sessionId)
+      if (session === undefined) return null
+      let selection: { host?: unknown; cwd?: unknown; root?: unknown } | null | undefined
+      try {
+        selection = service.selectionOf(session) as typeof selection
+      } catch {
+        return null
+      }
       const root = selection?.root ?? selection?.cwd
       if (selection == null || typeof selection.host !== 'string' || typeof root !== 'string') return null
       if (!isUsableHost(selection.host) || root.trim() === '') return null
@@ -347,9 +360,12 @@ export function apply(ctx: Context): void {
   const detail = result.reason ? `, reason=${result.reason}` : ''
   const message = `[remote-workspace] ${result.mounted ? 'provider mounted' : 'no provider'} (family=${result.family}${detail})`
   ctx.logger?.info?.(message)
+  // One registry per mount: the admission tracker fills it with the Host's Session
+  // objects and the browser bridge reads the same objects back by the id a page sent.
+  const registry = createSessionRegistry()
   // Registered outside the mount: a host with a family but no exec-host service
   // still gets an honest log line instead of a silently local session.
-  attachAdmission(ctx)
+  attachAdmission(ctx, registry)
   // The browser half needs a transport as much as the tools need a seam: same soft rule.
-  attachRemoteApi(ctx)
+  attachRemoteApi(ctx, registry)
 }

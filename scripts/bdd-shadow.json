@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 40,
-    "mirrors": 40,
-    "anchors": 224
+    "files": 41,
+    "mirrors": 41,
+    "anchors": 226
   },
   "mirrors": [
     {
@@ -153,6 +153,10 @@
     {
       "src": "src/session-hooks.ts",
       "mirror": "bdd/src/session-hooks.feature"
+    },
+    {
+      "src": "src/session-registry.ts",
+      "mirror": "bdd/src/session-registry.feature"
     },
     {
       "src": "src/ssh-config.ts",
