@@ -6,6 +6,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Second minor release and the first stable with a remote terminal. Ships the same
+tree as `0.2.0-rc.1` (no reproduced blocker between rc.1 and this release): bound
+sessions get a plugin-owned ssh PTY terminal on the existing POST bridge, with no
+Host modification and no new dependency. Released as annotated tag `v0.2.0` and
+npm `latest`; `rc` stays at `0.2.0-rc.1` and `0.1.0` remains available as the
+previous stable.
+
+### Verified for stable
+
+- `npm run gate` 6/6; unit suite 456 tests (450 pass, 0 fail, 6 skip).
+- Five-cell modern matrix 5/5 for `0.2.0-rc.1` (`evidence/matrix.json`).
+- Live-cell e2e: add-workspace 12/12, remote-terminal 11/11, remote-files 18/19
+  (the last assertion is the test's own sequence premise: a new session created
+  with its cwd inside the bound placeholder is auto-bound by design).
+
 ## [0.2.0-rc.1] - 2026-12-22
 
 v0.2 release candidate: the remote terminal arrives on the plugin's own fenced ssh

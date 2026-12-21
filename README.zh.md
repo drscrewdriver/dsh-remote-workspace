@@ -3,7 +3,7 @@
 给 DeepSeek Harness 增加远程工作区：浏览远端主机目录、把远端目录添加为工作区、
 按 cwd 自动绑定会话、直接读写远端文件——本地不镜像任何用户文件。
 
-> 状态：`0.2.0-rc.1` 候选版（v0.2 远端终端），已在真实宿主格上跑通。
+> 状态：`0.2.0` 稳定版（v0.2 远端终端），已在真实宿主格上跑通。
 > 最近一次本地门禁：`size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > 全 PASS（`6 passed, 0 failed`），测试 `450 pass / 0 fail / 6 skip`（6 个 skip 是
 > 需要真 sshd 的 `test:live` 用例，用 `npm run test:live` 单独跑）。宿主覆盖：六格 ——
@@ -63,9 +63,9 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
   Protocol 驱动（不用 playwright）。脚本 `add-workspace.mjs`（12/12）、
   `remote-files.mjs`（19/19）、`local-viewer.mjs`（装有插件时 7/7）、
   `remote-terminal.mjs`（11/11）与 `uninstall.mjs`（5/5）驱动真实 `0.3.0-rc.4` 格。
-- **已发布 npm。** `0.1.0` 是稳定版（`latest`）；`0.2.0-rc.1` 是 `rc` 标签的候选版，
-  预览 v0.2 远端终端。更早的预发布保留各自标签：`0.1.0-alpha.0`（`alpha`）、
-  `0.1.0-rc.2`，以及 compat 变体 `0.1.0-compat.1`（`compat-0.2`）。
+- **已发布 npm。** `0.2.0` 是稳定版（`latest`）；`0.2.0-rc.1` 是 `rc` 标签（同一份
+  代码树）；`0.1.0` 仍可安装（上一稳定版）。更早的预发布保留各自标签：
+  `0.1.0-alpha.0`（`alpha`）、`0.1.0-rc.2`，以及 compat 变体 `0.1.0-compat.1`（`compat-0.2`）。
 
 ## 验证
 

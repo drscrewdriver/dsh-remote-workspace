@@ -4,7 +4,7 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.2.0-rc.1` release candidate (v0.2 remote terminal), working on real host cells.
+> Status: `0.2.0` stable release (v0.2 remote terminal), working on real host cells.
 > Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > all PASS (`6 passed, 0 failed`), tests `450 pass / 0 fail / 6 skip` (the six
 > skips are the `test:live` cases that need a real sshd; run them with
@@ -79,8 +79,8 @@ tree and verified on `0.2.3-alpha.4`.
   `add-workspace.mjs` (12/12), `remote-files.mjs` (19/19), `local-viewer.mjs`
   (7/7 installed phase), `remote-terminal.mjs` (11/11) and `uninstall.mjs` (5/5)
   drive a real `0.3.0-rc.4` cell.
-- **Published on npm.** `0.1.0` is the stable release (`latest`); the `0.2.0-rc.1`
-  release candidate is the `rc` tag and previews the v0.2 remote terminal. Older
+- **Published on npm.** `0.2.0` is the stable release (`latest`); `0.2.0-rc.1` is
+  the `rc` tag (same tree); `0.1.0` remains available as the previous stable. Older
   prereleases keep their tags: `0.1.0-alpha.0` (`alpha`), `0.1.0-rc.2`, and the
   compat variant `0.1.0-compat.1` (`compat-0.2`).
 
