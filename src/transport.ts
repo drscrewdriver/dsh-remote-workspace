@@ -62,6 +62,24 @@ export function isUsableHost(host: string): boolean {
 }
 
 /**
+ * The ssh-config alias a Host selection names. The Host's exec-host registers an ssh
+ * host under the handle `ssh-<alias>` (dsh-exec-host-ssh `handle`), while `ssh` itself
+ * resolves only the bare alias from ~/.ssh/config. A selection therefore records
+ * `ssh-wslremote` for a user's `Host wslremote`; handing that handle to ssh fails with
+ * `Could not resolve hostname ssh-wslremote` (findings 22). Strip the one scheme prefix,
+ * and leave names that carry none as they are: those are already aliases (the ssh-config
+ * fallback names them so). The answer still has to be a usable name.
+ * @param selected - the host string a selection or the picker holds.
+ * @returns the alias ssh understands, or null when it is not a name at all.
+ */
+export function sshAliasOf(selected: string): string | null {
+  if (typeof selected !== 'string') return null
+  const trimmed = selected.trim()
+  const alias = trimmed.startsWith('ssh-') ? trimmed.slice(4) : trimmed
+  return isUsableHost(alias) ? alias : null
+}
+
+/**
  * Build the argv ssh receives. -- ends ssh's own options before the host, and every
  * remote word is quoted because ssh re-joins them into one string the far shell parses.
  * @param spec - the command to run.

@@ -26,7 +26,7 @@ import { registerRemoteRoutes, type WebServerLike } from './remote-routes.ts'
 import { createAdmission } from './session-admission.ts'
 import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
 import { createSshFilesAdapter } from './ssh-files.ts'
-import { createSshRunner, isUsableHost } from './transport.ts'
+import { createSshRunner, isUsableHost, sshAliasOf } from './transport.ts'
 import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
 import { createSessionRegistry, type SessionRegistry } from './session-registry.ts'
 import { createWorkspaces, type WorkspaceRegistryLike } from './workspaces.ts'
@@ -237,9 +237,14 @@ export function attachRemoteApi(ctx: Context, registry: SessionRegistry = create
       }
       const root = selection?.root ?? selection?.cwd
       if (selection == null || typeof selection.host !== 'string' || typeof root !== 'string') return null
-      if (!isUsableHost(selection.host) || root.trim() === '') return null
-      return { host: selection.host, root }
-    }
+      // The selection carries the Host's exec-host HANDLE (`ssh-wslremote`), not the ssh
+      // alias (`wslremote`) that `ssh` and this package's adapters resolve (findings 22).
+      // Every caller of a claim -- browse, read, write, git -- needs the alias, so the one
+      // conversion sits here instead of in six adapters.
+      const alias = sshAliasOf(selection.host)
+      if (alias === null || root.trim() === '') return null
+      return { host: alias, root }
+      }
     const handle = registerRemoteRoutes(scoped.webServer as WebServerLike | undefined, {
       hosts: () => {
         const family = detectFamily(host).family

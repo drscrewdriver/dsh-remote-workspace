@@ -1,7 +1,7 @@
 // ssh-files.test.mjs -- the files adapter runs CONSTANT scripts, and never splices a path.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { posixQuote, isUsableHost, sshArgv } from '../src/transport.ts'
+import { posixQuote, isUsableHost, sshArgv, sshAliasOf } from '../src/transport.ts'
 import { createSshFilesAdapter, parseListing, LIST_SCRIPT, READ_SCRIPT, WRITE_SCRIPT } from '../src/ssh-files.ts'
 import { Buffer } from 'node:buffer'
 import { browse } from '../src/browse.ts'
@@ -157,4 +157,22 @@ test('write: the swap is a rename, and the constant script never interpolates th
   // The only expansion is the host's own temporary name: no caller text is ever evaluated.
   assert.equal(WRITE_SCRIPT.includes('eval'), false)
   assert.match(WRITE_SCRIPT, /\$\{p\}\.rw-\$\$/)
+})
+
+test('sshAliasOf: the Host handle names the ssh alias, and a bare alias is left alone', () => {
+  // findings 22: a selection carries the exec-host handle `ssh-wslremote`; ssh resolves only
+  // the user's `Host wslremote`. The negative control is dropping the strip: both rows that
+  // start from a handle turn red, and no other change is needed.
+  assert.equal(sshAliasOf('ssh-wslremote'), 'wslremote')
+  assert.equal(sshAliasOf('wslremote'), 'wslremote')
+  assert.equal(sshAliasOf('ssh-box-1.example@net'), 'box-1.example@net')
+  assert.equal(sshAliasOf('  ssh-lab  '), 'lab')
+})
+
+test('sshAliasOf: nothing usable survives an empty handle, a bare prefix, or an option', () => {
+  assert.equal(sshAliasOf('ssh-'), null)
+  assert.equal(sshAliasOf(''), null)
+  assert.equal(sshAliasOf('ssh--oProxyCommand=x'), null, 'stripping must not invent an option')
+  assert.equal(sshAliasOf('-oProxyCommand=x'), null)
+  assert.equal(sshAliasOf('a b'), null)
 })
