@@ -42,7 +42,8 @@
     "prepack": "npm run build",
     "variant:build": "node scripts/build-variants.mjs",
     "test:e2e:add": "node test/e2e/add-workspace.mjs",
-    "test:e2e:uninstall": "node test/e2e/uninstall.mjs"
+    "test:e2e:uninstall": "node test/e2e/uninstall.mjs",
+    "test:e2e:local": "node test/e2e/local-viewer.mjs"
   },
   "engines": {
     "node": ">=22",
