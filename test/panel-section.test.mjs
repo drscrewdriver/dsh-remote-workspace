@@ -111,3 +111,15 @@ test('a child hole is reached through its own inject, never registered bare', ()
   assert.match(src, /yield slots\.inject\(PANEL_SECTION, \(\) => slots\.register\(/)
   assert.match(src, /yield slots\.inject\(FILE_TAB_TAB, \(\) => slots\.register\(/)
 })
+
+test('the Host face wires bindings into the bridge: the section asks a real function', () => {
+  // findings 22: hostFace() listed listHosts/browse/create/read/write/gitStatus/gitDiff but not
+  // bindings, so `face.bindings` was undefined at runtime. The section therefore never called
+  // the Host and drew a heading with no rows on a live bound session. The negative control is
+  // dropping this one line from hostFace: the assertion below turns red.
+  const src = read(ENTRY, '')
+  const start = src.indexOf('function hostFace(')
+  assert.ok(start >= 0, 'hostFace must exist in the client entry')
+  const body = src.slice(start)
+  assert.match(body, /bindings: async \(sessionId\) => bridgeFace\(\)\.bindings\(sessionId\)/)
+})

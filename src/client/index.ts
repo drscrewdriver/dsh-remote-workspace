@@ -198,6 +198,11 @@ function hostFace(ctx: ClientContext): HostFace {
     },
     browse: async (host, path) => bridgeFace().browse(host, path),
     create: async (input) => bridgeFace().create(input),
+    // The Session panel asks the Host who owns ONE session. This face used to omit it, so
+    // `ask` was undefined at runtime and the section never asked anything: it rendered a
+    // heading and no rows on a bound session (findings 22). The bridge has always had the
+    // op; the face the component is handed must carry it.
+    bindings: async (sessionId) => bridgeFace().bindings(sessionId),
     read: async (sessionId, path) => {
       const bridge = bridgeFace()
       // A bridge built by an older client half lists without an editor: the section then
