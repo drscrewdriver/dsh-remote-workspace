@@ -3,7 +3,7 @@
 给 DeepSeek Harness 增加远程工作区：浏览远端主机目录、把远端目录添加为工作区、
 按 cwd 自动绑定会话、直接读写远端文件——本地不镜像任何用户文件。
 
-> 状态：`0.1.0-rc.1` 实现线，已在真实宿主格上跑通。
+> 状态：`0.1.0-rc.2` 实现线，已在真实宿主格上跑通。
 > 最近一次本地门禁：`size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > 全 PASS（`6 passed, 0 failed`），测试 `404 pass / 0 fail / 6 skip`（6 个 skip 是
 > 需要真 sshd 的 `test:live` 用例，用 `npm run test:live` 单独跑）。宿主覆盖：六格 ——
@@ -60,7 +60,7 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
   Protocol 驱动（不用 playwright）。脚本 `add-workspace.mjs`（12/12）、
   `remote-files.mjs`（19/19）、`local-viewer.mjs`（装有插件时 7/7）与
   `uninstall.mjs`（5/5）驱动真实 `0.3.0-rc.4` 格。
-- **已发布 npm。** `0.1.0-alpha.0` 在 `alpha` dist-tag 下；`0.1.0-rc.1` 是功能冻结候选版；
+- **已发布 npm。** `0.1.0-alpha.0` 在 `alpha` dist-tag 下；`0.1.0-rc.2` 是功能冻结候选版；
   `latest` 仍是 `0.0.0-stage` 占位。
 
 ## 验证

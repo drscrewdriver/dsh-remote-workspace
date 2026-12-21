@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0-rc.2] - 2026-12-21
+
+One blocker fix. A bound session's automatic selection handed the Host's
+`toolExecHosts.set()` the ssh alias (`wslremote`) where the Host expects its
+execution-host handle (`ssh-wslremote`); the selection was rejected, so a session
+opened under a remote workspace still ran its shell on the local placeholder.
+`bash pwd` now answers the remote root on a real 0.3.0-rc.4 farm cell.
+
+### Fixed
+
+- `src/session-admission.ts` / `src/hosts.ts`: `execHostHandleOf()` maps the ssh
+  alias a binding names to the execution-host handle `set()` takes; `selectionOf`
+  still reports the handle, and the claim path maps it back to the ssh alias
+  (findings 22). Covered by red→green unit tests and the live farm walk.
+
 ## [0.1.0-rc.1] - 2026-12-21
 
 Feature freeze for the first release candidate: the six-cell version matrix, the

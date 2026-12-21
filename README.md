@@ -4,7 +4,7 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.1.0-rc.1` implementation line, working on real host cells.
+> Status: `0.1.0-rc.2` implementation line, working on real host cells.
 > Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > all PASS (`6 passed, 0 failed`), tests `404 pass / 0 fail / 6 skip` (the six
 > skips are the `test:live` cases that need a real sshd; run them with
@@ -74,7 +74,7 @@ tree and verified on `0.2.3-alpha.4`.
   dependency-free Chrome DevTools Protocol driver (no playwright). The scripts
   `add-workspace.mjs` (12/12), `remote-files.mjs` (19/19), `local-viewer.mjs`
   (7/7 installed phase) and `uninstall.mjs` (5/5) drive a real `0.3.0-rc.4` cell.
-- **Published on npm.** `0.1.0-alpha.0` is under the `alpha` dist-tag; `0.1.0-rc.1`
+- **Published on npm.** `0.1.0-alpha.0` is under the `alpha` dist-tag; `0.1.0-rc.2`
   is the feature-freeze candidate. `latest` remains the `0.0.0-stage` placeholder.
 
 ## Verification
