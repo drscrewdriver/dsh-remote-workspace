@@ -4,9 +4,9 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.1.0-rc.2` implementation line, working on real host cells.
+> Status: `0.1.0` stable release, working on real host cells.
 > Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
-> all PASS (`6 passed, 0 failed`), tests `404 pass / 0 fail / 6 skip` (the six
+> all PASS (`6 passed, 0 failed`), tests `437 pass / 0 fail / 6 skip` (the six
 > skips are the `test:live` cases that need a real sshd; run them with
 > `npm run test:live`). Host coverage: six cells — `0.3.0-alpha.1`,
 > `0.3.0-rc.1`…`0.3.0-rc.4` (modern) and `0.2.3-alpha.4` (compat-0.2) — each ran
@@ -69,13 +69,16 @@ tree and verified on `0.2.3-alpha.4`.
   whether a cwd may start a remote shell and yields exactly `ssh -t -- <host>`, but
   the host terminal controller accepts only a discovered `shellPath` per request —
   no argv/cwd override — so no binding-driven terminal can be opened until that
-  seam exists. `bash pwd` = remote root is therefore unproven.
+  seam exists. The `bash` tool has its own working path through the Host's
+  exec-host: on a live `0.3.0-rc.4` farm cell a bound session's `bash pwd`
+  answers the remote root. Only the terminal UI entry waits for that seam.
 - **Browser e2e runs over CDP against a live farm cell.** `test/e2e/cdp.mjs` is a
   dependency-free Chrome DevTools Protocol driver (no playwright). The scripts
   `add-workspace.mjs` (12/12), `remote-files.mjs` (19/19), `local-viewer.mjs`
   (7/7 installed phase) and `uninstall.mjs` (5/5) drive a real `0.3.0-rc.4` cell.
-- **Published on npm.** `0.1.0-alpha.0` is under the `alpha` dist-tag; `0.1.0-rc.2`
-  is the feature-freeze candidate. `latest` remains the `0.0.0-stage` placeholder.
+- **Published on npm.** `0.1.0` is the stable release and `latest` points at it.
+  Prereleases keep their own tags: `0.1.0-alpha.0` (`alpha`), `0.1.0-rc.2` (`rc`),
+  and the compat variant `0.1.0-compat.1` (`compat-0.2`).
 
 ## Verification
 
