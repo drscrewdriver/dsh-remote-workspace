@@ -135,6 +135,10 @@ export function apply(ctx: ClientContext): void {
           gitStatus: face.gitStatus,
           gitDiff: face.gitDiff,
           note,
+          terminalOpen: face.terminalOpen,
+          terminalPoll: face.terminalPoll,
+          terminalInput: face.terminalInput,
+          terminalClose: face.terminalClose,
         }),
       },
       RemoteWorkspaceSection,
@@ -224,6 +228,26 @@ function hostFace(ctx: ClientContext): HostFace {
       const bridge = bridgeFace()
       if (typeof bridge.gitDiff !== 'function') throw Object.assign(new Error('this page cannot read git'), { code: 'bridge/unavailable' })
       return bridge.gitDiff(sessionId, repoPath)
+    },
+    terminalOpen: async (sessionId) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.terminalOpen !== 'function') throw Object.assign(new Error('this page cannot open a remote terminal'), { code: 'bridge/unavailable' })
+      return bridge.terminalOpen(sessionId)
+    },
+    terminalPoll: async (sessionId, id, cursor, waitMs) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.terminalPoll !== 'function') throw Object.assign(new Error('this page cannot read a remote terminal'), { code: 'bridge/unavailable' })
+      return bridge.terminalPoll(sessionId, id, cursor, waitMs)
+    },
+    terminalInput: async (sessionId, id, data) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.terminalInput !== 'function') throw Object.assign(new Error('this page cannot write to a remote terminal'), { code: 'bridge/unavailable' })
+      return bridge.terminalInput(sessionId, id, data)
+    },
+    terminalClose: async (sessionId, id) => {
+      const bridge = bridgeFace()
+      if (typeof bridge.terminalClose !== 'function') return null
+      return bridge.terminalClose(sessionId, id)
     },
   }
 }

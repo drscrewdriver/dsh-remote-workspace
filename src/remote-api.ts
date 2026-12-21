@@ -17,7 +17,7 @@
 import type { BrowseResult } from './browse.ts'
 
 /** Ops the browser may ask for. A closed set: an unlisted string is refused. */
-export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff'] as const
+export const REMOTE_OPS = ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff', 'terminalOpen', 'terminalPoll', 'terminalInput', 'terminalClose'] as const
 
 export type RemoteOp = (typeof REMOTE_OPS)[number]
 
@@ -76,6 +76,19 @@ export interface RemoteApiDeps {
     readonly version: string
     readonly signal?: AbortSignal
   }) => Promise<unknown>
+  /** v0.2 R5 (B1): the plugin's own fenced ssh terminal, one per bound session. */
+  readonly terminalOpen?: (input: { readonly sessionId: string }) => Promise<unknown>
+  /** What the terminal printed after `cursor`; waits up to waitMs for something to arrive. */
+  readonly terminalPoll?: (input: {
+    readonly sessionId: string
+    readonly id: string
+    readonly cursor?: number
+    readonly waitMs?: number
+  }) => Promise<unknown>
+  /** Bytes for the child's stdin: data, never a command this side parses. */
+  readonly terminalInput?: (input: { readonly sessionId: string; readonly id: string; readonly data: string }) => Promise<unknown>
+  /** End the child; the session's next terminalOpen starts a fresh one. */
+  readonly terminalClose?: (input: { readonly sessionId: string; readonly id: string }) => Promise<unknown>
 }
 
 /**
@@ -199,6 +212,60 @@ export async function handleRemoteApi(input: unknown, deps: RemoteApiDeps): Prom
       known,
       await call({ sessionId, repoPath, ...(signal === undefined ? {} : { signal }) }),
     )
+  }
+  if (known === 'terminalOpen' || known === 'terminalPoll' || known === 'terminalInput' || known === 'terminalClose') {
+    // The SESSION names the bound workspace; a terminal is never opened for a local or
+    // unbound session (the Host half decides with the same fence the launcher uses).
+    const sessionId = body.sessionId
+    if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs the session it acts for` }
+    }
+    if (known === 'terminalOpen') {
+      const open = deps.terminalOpen
+      if (open === undefined) {
+        return { ok: false, op: known, code: 'capability', message: 'this Host has no remote terminal channel' }
+      }
+      return envelopeOf(known, await open({ sessionId }))
+    }
+    const id = body.id
+    if (typeof id !== 'string' || id.trim() === '') {
+      return { ok: false, op: known, code: 'bad-request', message: `${known} needs the terminal id it was opened under` }
+    }
+    if (known === 'terminalInput') {
+      const data = body.data
+      if (typeof data !== 'string') {
+        return { ok: false, op: known, code: 'bad-request', message: 'terminalInput needs string data' }
+      }
+      const input = deps.terminalInput
+      if (input === undefined) {
+        return { ok: false, op: known, code: 'capability', message: 'this Host has no remote terminal channel' }
+      }
+      return envelopeOf(known, await input({ sessionId, id, data }))
+    }
+    if (known === 'terminalPoll') {
+      const cursor = body.cursor
+      if (cursor !== undefined && (typeof cursor !== 'number' || !Number.isFinite(cursor))) {
+        return { ok: false, op: known, code: 'bad-request', message: 'cursor must be a finite number when present' }
+      }
+      const waitMs = body.waitMs
+      if (waitMs !== undefined && (typeof waitMs !== 'number' || !Number.isFinite(waitMs))) {
+        return { ok: false, op: known, code: 'bad-request', message: 'waitMs must be a finite number when present' }
+      }
+      const poll = deps.terminalPoll
+      if (poll === undefined) {
+        return { ok: false, op: known, code: 'capability', message: 'this Host has no remote terminal channel' }
+      }
+      return envelopeOf(known, await poll({
+        sessionId, id,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(waitMs === undefined ? {} : { waitMs }),
+      }))
+    }
+    const close = deps.terminalClose
+    if (close === undefined) {
+      return { ok: false, op: known, code: 'capability', message: 'this Host has no remote terminal channel' }
+    }
+    return envelopeOf(known, await close({ sessionId, id }))
   }
   if (known === 'read' || known === 'write') {
     // The SESSION names the workspace, never a root the page sends: a page that could

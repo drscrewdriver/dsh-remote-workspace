@@ -76,6 +76,11 @@ export interface HostFace {
   readonly write?: (sessionId: string, path: string, text: string, version: string) => Promise<unknown>
   /** Search one bound directory; the query is data, never a command. */
   readonly search?: (sessionId: string, path: string, query: string, limit?: number) => Promise<unknown>
+  /** v0.2 R5 (B1): the plugin's own fenced ssh terminal channel. */
+  readonly terminalOpen?: (sessionId: string) => Promise<unknown>
+  readonly terminalPoll?: (sessionId: string, id: string, cursor: number, waitMs?: number) => Promise<unknown>
+  readonly terminalInput?: (sessionId: string, id: string, data: string) => Promise<unknown>
+  readonly terminalClose?: (sessionId: string, id: string) => Promise<unknown>
 }
 
 /** The page's copy, one dictionary per rendering. */

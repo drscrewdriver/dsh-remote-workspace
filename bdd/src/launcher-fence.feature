@@ -5,7 +5,7 @@
 # @bdd-anchor: FenceRequest
 # @bdd-anchor: FenceAllow
 # @bdd-anchor: FenceDeny
-# @bdd-hash: 43d45b62988d
+# @bdd-hash: fbdf3694f1c6
 
 Feature: launcher-fence
   作为本仓维护者

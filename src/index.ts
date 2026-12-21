@@ -27,7 +27,10 @@ import { createAdmission } from './session-admission.ts'
 import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
 import { createSshFilesAdapter } from './ssh-files.ts'
 import { createSshRunner, isUsableHost, sshAliasOf } from './transport.ts'
-import { attachSessionHooks, sessionIdOf, type HookHost } from './session-hooks.ts'
+import { attachSessionHooks, cwdOf, sessionIdOf, type HookHost } from './session-hooks.ts'
+import { decideLauncher, terminalSshArgv } from './launcher-fence.ts'
+import { createTerminalHub, type TerminalReply } from './terminal-hub.ts'
+import { spawnTerminalChild } from './terminal-spawn.ts'
 import { createSessionRegistry, type SessionRegistry } from './session-registry.ts'
 import { createWorkspaces, type WorkspaceRegistryLike } from './workspaces.ts'
 
@@ -259,6 +262,31 @@ export function attachRemoteApi(ctx: Context, registry: SessionRegistry = create
       if (alias === null || root.trim() === '') return null
       return { host: alias, root }
       }
+    // v0.2 R5 (B1): the plugin's own ssh terminal. Same fence as the launcher: the
+    // session's cwd must be a placeholder under $DSH_HOME/remote-workspaces and the
+    // claim's host is the destination; a local or unbound session never spawns.
+    // Flatten `{ok:true,value}` into the envelope's value, and keep refusals as-is.
+    const terminalResult = (reply: TerminalReply): unknown =>
+      reply.ok ? { ok: true, ...reply.value } : reply
+    const terminalHub = createTerminalHub({
+      spawn: (target) => {
+        const session = registry.objectOf(target.sessionId)
+        const cwd = cwdOf(session) ?? ''
+        const verdict = decideLauncher({ cwd, host: target.host }, {
+          dshHome: resolveDshHome(),
+          bindings: [{ id: '', host: target.host, root: target.root, placeholder: cwd }],
+        })
+        if (!verdict.ok) {
+          const error = new Error(verdict.message) as Error & { code?: string }
+          error.code = verdict.code
+          throw error
+        }
+        return spawnTerminalChild(terminalSshArgv(verdict))
+      },
+    })
+    if (typeof host.effect === 'function') {
+      host.effect(() => () => terminalHub.dispose(), 'remote-workspace.terminal-hub')
+    }
     const handle = registerRemoteRoutes(scoped.webServer as WebServerLike | undefined, {
       hosts: () => {
         const family = detectFamily(host).family
@@ -353,6 +381,22 @@ export function attachRemoteApi(ctx: Context, registry: SessionRegistry = create
       // its worktrees; a path outside them is the git read's own `outside-root` refusal.
       gitStatus: async (request) => gitRead(request, 'status'),
       gitDiff: async (request) => gitRead(request, 'diff'),
+      terminalOpen: async ({ sessionId }) => {
+        const claim = claimOf(sessionId)
+        if (claim === null) return { ok: false, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        return terminalResult(terminalHub.open({ sessionId, host: claim.host, root: claim.root }))
+      },
+      terminalPoll: async ({ sessionId, id, cursor, waitMs }) => {
+        const claim = claimOf(sessionId)
+        if (claim === null) return { ok: false, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        return terminalResult(await terminalHub.poll(sessionId, id, cursor, waitMs))
+      },
+      terminalInput: async ({ sessionId, id, data }) => {
+        const claim = claimOf(sessionId)
+        if (claim === null) return { ok: false, code: 'not-bound', message: 'this session is not bound to a remote workspace' }
+        return terminalResult(terminalHub.input(sessionId, id, data))
+      },
+      terminalClose: async ({ sessionId, id }) => terminalResult(terminalHub.close(sessionId, id)),
       create: async (input) => {
         const workspaces = createWorkspaces({
           dshHome: resolveDshHome(),

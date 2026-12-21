@@ -20,6 +20,7 @@
  * @module
  */
 import { createElement, useEffect, useState } from 'react'
+import { RemoteTerminalView } from './terminal-view.tsx'
 import { Generation } from './dir-model.ts'
 import { Draft } from './explorer-model.ts'
 import { changesOf, diffOf, type ChangesView } from './changes-model.ts'
@@ -48,6 +49,11 @@ export interface PanelSectionProps {
   readonly gitStatus?: (sessionId: string, repoPath: string) => Promise<unknown>
   /** Read-only git diff for one path under that root. */
   readonly gitDiff?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** v0.2 R5 (B1): the plugin's own fenced ssh terminal channel for bound sessions. */
+  readonly terminalOpen?: (sessionId: string) => Promise<unknown>
+  readonly terminalPoll?: (sessionId: string, id: string, cursor: number, waitMs?: number) => Promise<unknown>
+  readonly terminalInput?: (sessionId: string, id: string, data: string) => Promise<unknown>
+  readonly terminalClose?: (sessionId: string, id: string) => Promise<unknown>
 }
 
 /** Rows the bridge answered with, narrowed without trusting any field blindly. */
@@ -92,6 +98,7 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
   const [changes, setChanges] = useState<ChangesView | null>(null)
+  const [terminal, setTerminal] = useState(false)
   const [diff, setDiff] = useState<{ readonly path: string; readonly text: string; readonly truncated: boolean } | null>(null)
   const [gen] = useState(() => new Generation())
   const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
@@ -283,6 +290,7 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
       typeof status === 'function'
         ? createElement('button', { key: 'changes', type: 'button', onClick: loadChanges }, 'Changes')
         : null,
+      createElement('button', { key: 'terminal', type: 'button', onClick: () => setTerminal((open: boolean) => !open) }, terminal ? 'Hide terminal' : 'Terminal'),
     ),
     ...rowsOut.map((row) =>
       createElement('div', { key: `${row.detail}:${row.title}`, title: `${row.detail}:${row.title}` }, row.title),
@@ -330,5 +338,16 @@ export function RemoteWorkspaceSection(props: PanelSectionProps) {
         ),
     notice === null ? null : createElement('div', { key: 'notice' }, notice),
     ...editor,
+    terminal
+      ? createElement(RemoteTerminalView, {
+          key: 'terminal',
+          sessionId,
+          terminalOpen: props.terminalOpen,
+          terminalPoll: props.terminalPoll,
+          terminalInput: props.terminalInput,
+          terminalClose: props.terminalClose,
+          onClosed: () => setTerminal(false),
+        })
+      : null,
   )
 }

@@ -5,7 +5,7 @@
 # @bdd-anchor: RequestLike
 # @bdd-anchor: ResponseLike
 # @bdd-anchor: WebRoute
-# @bdd-hash: 3712ac32fbdf
+# @bdd-hash: 01a870a51a16
 
 Feature: remote-routes
   作为本仓维护者

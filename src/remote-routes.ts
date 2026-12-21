@@ -148,6 +148,12 @@ async function answer(req: RequestLike, res: ResponseLike, deps: RemoteApiDeps, 
       ...(deps.search === undefined ? {} : { search: (request) => deps.search!({ ...request, signal: controller.signal }) }),
       ...(deps.gitStatus === undefined ? {} : { gitStatus: (request) => deps.gitStatus!({ ...request, signal: controller.signal }) }),
       ...(deps.gitDiff === undefined ? {} : { gitDiff: (request) => deps.gitDiff!({ ...request, signal: controller.signal }) }),
+      // v0.2 R5 (B1): the plugin's own terminal channel. These are already session-
+      // scoped calls (no per-request signal to re-bind); forwarded as-is, absence as-is.
+      ...(deps.terminalOpen === undefined ? {} : { terminalOpen: deps.terminalOpen }),
+      ...(deps.terminalPoll === undefined ? {} : { terminalPoll: deps.terminalPoll }),
+      ...(deps.terminalInput === undefined ? {} : { terminalInput: deps.terminalInput }),
+      ...(deps.terminalClose === undefined ? {} : { terminalClose: deps.terminalClose }),
     })
   } catch (error) {
     settled = true

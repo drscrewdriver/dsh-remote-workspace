@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 41,
-    "mirrors": 41,
-    "anchors": 226
+    "files": 45,
+    "mirrors": 45,
+    "anchors": 238
   },
   "mirrors": [
     {
@@ -77,6 +77,14 @@
     {
       "src": "src/client/panel-section.tsx",
       "mirror": "bdd/src/client/panel-section.feature"
+    },
+    {
+      "src": "src/client/terminal-text.ts",
+      "mirror": "bdd/src/client/terminal-text.feature"
+    },
+    {
+      "src": "src/client/terminal-view.tsx",
+      "mirror": "bdd/src/client/terminal-view.feature"
     },
     {
       "src": "src/compat/doctor.ts",
@@ -169,6 +177,14 @@
     {
       "src": "src/ssh-search.ts",
       "mirror": "bdd/src/ssh-search.feature"
+    },
+    {
+      "src": "src/terminal-hub.ts",
+      "mirror": "bdd/src/terminal-hub.feature"
+    },
+    {
+      "src": "src/terminal-spawn.ts",
+      "mirror": "bdd/src/terminal-spawn.feature"
     },
     {
       "src": "src/transport.ts",

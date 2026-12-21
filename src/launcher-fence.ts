@@ -108,3 +108,33 @@ export function decideLauncher(request: FenceRequest, home: FenceHome): FenceVer
   }
   return { ok: true, host: binding.host, root: binding.root, argv: ['-t', '--', binding.host] }
 }
+
+/** A word as one shell word: single quotes, with an embedded quote spelled '\''. */
+export function shellWord(word: string): string {
+  return "'" + String(word).split("'").join("'\\''") + "'"
+}
+
+/**
+ * The full ssh argv for a remote terminal, from a fence ALLOW verdict (B1).
+ *
+ * The Host's own terminal-controller cannot express this (findings 7/23: only a
+ * discovery-named shellPath, argv fixed to an interactive shell, cwd fixed to a local
+ * directory). So this package runs its own child over the same user ssh:
+ *   ssh -tt -o BatchMode=yes -o ConnectTimeout=10 -t -- <host> "cd -- '<root>' && exec \"\${SHELL:-/bin/sh}\" -i"
+ * -tt is the PTY: interactive bash for the model's `bash` tool is a different path, but
+ * a human's terminal needs a tty. `--` and the -t are verdict.argv, so the destination
+ * can never be read as an option. The remote command is a CONSTANT with the fenced root
+ * quoted as one word; no caller text is spliced into shell syntax.
+ * @param verdict - an allow from decideLauncher: the only input that may build argv.
+ * @param sshPath - ssh client to run (tests inject a fake).
+ * @returns argv for spawn; throws when handed a refusal (never build from a deny).
+ */
+export function terminalSshArgv(verdict: FenceVerdict, sshPath: string = 'ssh'): string[] {
+  if (verdict.ok !== true) throw new Error('refused: a denied fence never builds argv')
+  if (typeof verdict.root !== 'string' || verdict.root.trim() === '') throw new Error('refused: the binding names no root')
+  const remote = 'cd -- ' + shellWord(verdict.root) + ' && exec "$' + '{SHELL:-/bin/sh}" -i'
+  // -tt forces the remote PTY even though stdin is a pipe (Windows OpenSSH still prints
+  // its no-tty note for -t; a bare -tt with LogLevel=ERROR is the quiet, working form).
+  // `--` and the host still come from the allow verdict's own argv, never from a caller.
+  return [sshPath, '-tt', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'LogLevel=ERROR', ...verdict.argv.slice(1), remote]
+}

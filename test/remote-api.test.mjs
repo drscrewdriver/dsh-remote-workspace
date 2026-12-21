@@ -29,7 +29,7 @@ test('an op outside the closed set is refused without touching a dependency', as
   assert.equal(reply.code, 'bad-op')
   assert.equal(calls.length, 0)
   // The closed set is the contract: growing it is a deliberate edit, not a drift.
-  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff'])
+  assert.deepEqual([...REMOTE_OPS], ['listHosts', 'browse', 'create', 'bindings', 'read', 'write', 'search', 'gitStatus', 'gitDiff', 'terminalOpen', 'terminalPoll', 'terminalInput', 'terminalClose'])
 })
 
 test('search: the session names the tree, and an absent face is a capability wall', async () => {

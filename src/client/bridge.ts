@@ -51,6 +51,11 @@ export interface BridgeFace {
   readonly gitStatus?: (sessionId: string, repoPath: string) => Promise<unknown>
   /** Read-only git diff for the same repo path; the Host truncates at its ceiling. */
   readonly gitDiff?: (sessionId: string, repoPath: string) => Promise<unknown>
+  /** v0.2 R5 (B1): the plugin's own fenced ssh terminal, session-scoped like every call. */
+  readonly terminalOpen?: (sessionId: string) => Promise<unknown>
+  readonly terminalPoll?: (sessionId: string, id: string, cursor: number, waitMs?: number) => Promise<unknown>
+  readonly terminalInput?: (sessionId: string, id: string, data: string) => Promise<unknown>
+  readonly terminalClose?: (sessionId: string, id: string) => Promise<unknown>
 }
 
 /** One failure the page can name. `code` is the Host's code when it gave one. */
@@ -120,5 +125,10 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
       call('search', { sessionId, path, query, ...(limit === undefined ? {} : { limit }) }),
     gitStatus: (sessionId, repoPath) => call('gitStatus', { sessionId, repoPath }),
     gitDiff: (sessionId, repoPath) => call('gitDiff', { sessionId, repoPath }),
+    terminalOpen: (sessionId) => call('terminalOpen', { sessionId }),
+    terminalPoll: (sessionId, id, cursor, waitMs) =>
+      call('terminalPoll', { sessionId, id, cursor, ...(waitMs === undefined ? {} : { waitMs }) }),
+    terminalInput: (sessionId, id, data) => call('terminalInput', { sessionId, id, data }),
+    terminalClose: (sessionId, id) => call('terminalClose', { sessionId, id }),
   }
 }
