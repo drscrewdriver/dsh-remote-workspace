@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "plugin": "@drscrewdriver/dsh-remote-workspace",
-  "ranAt": "2026-12-20T23:25:39.720Z",
+  "ranAt": "2026-12-21T04:36:20.168Z",
   "cells": [
     {
       "version": "0.3.0-alpha.1",
@@ -25,7 +25,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-alpha.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797809137.5)"
+          "detail": "read /tmp/rw-matrix-0.3.0-alpha.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797827777.8)"
         },
         {
           "name": "write",
@@ -57,7 +57,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797809137.9)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797827778.3)"
         },
         {
           "name": "write",
@@ -89,7 +89,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797809138.4)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797827779.2)"
         },
         {
           "name": "write",
@@ -121,7 +121,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.3/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797809138.9)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.3/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797827779.9)"
         },
         {
           "name": "write",
@@ -153,7 +153,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.4/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797809139.4)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.4/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797827783.3)"
         },
         {
           "name": "write",
@@ -185,7 +185,7 @@
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.2.3-alpha.4/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797809139.9)"
+          "detail": "read /tmp/rw-matrix-0.2.3-alpha.4/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797827783.9)"
         },
         {
           "name": "write",

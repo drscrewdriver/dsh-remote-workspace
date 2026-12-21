@@ -3,7 +3,7 @@
 给 DeepSeek Harness 增加远程工作区：浏览远端主机目录、把远端目录添加为工作区、
 按 cwd 自动绑定会话、直接读写远端文件——本地不镜像任何用户文件。
 
-> 状态：`0.1.0-alpha.0` 实现线，已在真实宿主格上跑通。
+> 状态：`0.1.0-rc.1` 实现线，已在真实宿主格上跑通。
 > 最近一次本地门禁：`size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > 全 PASS（`6 passed, 0 failed`），测试 `404 pass / 0 fail / 6 skip`（6 个 skip 是
 > 需要真 sshd 的 `test:live` 用例，用 `npm run test:live` 单独跑）。宿主覆盖：六格 ——
@@ -56,11 +56,12 @@ dsh plugin add @drscrewdriver/dsh-remote-workspace
   shell 并恰好产出 `ssh -t -- <host>`；但宿主 terminal-controller 的 `create()` 只收
   「发现出来的 `shellPath`」，没有 argv/cwd 覆盖字段，因此在宿主给出该接缝之前无法按
   binding 起终端，`bash pwd` = 远端根这一点未被证明。
-- **尚无浏览器 e2e。** add-workspace 与 remote-files 的 DOM 断言需要被驱动的浏览器；本
-  环境的 `playwright` connector 是 `review-all`，每次调用都返回 `needs_review`。脚本未写、
-  也未声称跑过；它们本要断言的规则已由单元测试以值的形式覆盖。
-- **尚未发布。** `npm pack` 已验（39 条、双半、无测试床）并打了 `v0.1.0-alpha.0` tag，但此处
-  `npm whoami` 为 `need auth`，dist-tag 与 prerelease 解析都未被证明。
+- **浏览器 e2e 走 CDP 直驱活格。** `test/e2e/cdp.mjs` 是无依赖的 Chrome DevTools
+  Protocol 驱动（不用 playwright）。脚本 `add-workspace.mjs`（12/12）、
+  `remote-files.mjs`（19/19）、`local-viewer.mjs`（装有插件时 7/7）与
+  `uninstall.mjs`（5/5）驱动真实 `0.3.0-rc.4` 格。
+- **已发布 npm。** `0.1.0-alpha.0` 在 `alpha` dist-tag 下；`0.1.0-rc.1` 是功能冻结候选版；
+  `latest` 仍是 `0.0.0-stage` 占位。
 
 ## 验证
 

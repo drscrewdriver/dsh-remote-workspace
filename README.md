@@ -4,7 +4,7 @@ Remote workspaces for DeepSeek Harness. Browse a host, add a remote directory as
 a workspace, bind sessions automatically by cwd, and read/write files on the
 remote side — without mirroring anything locally.
 
-> Status: `0.1.0-alpha.0` implementation line, working on real host cells.
+> Status: `0.1.0-rc.1` implementation line, working on real host cells.
 > Last local gate: `size` / `build` / `typecheck` / `bdd` / `test-shadow` / `test`
 > all PASS (`6 passed, 0 failed`), tests `404 pass / 0 fail / 6 skip` (the six
 > skips are the `test:live` cases that need a real sshd; run them with
@@ -70,14 +70,12 @@ tree and verified on `0.2.3-alpha.4`.
   the host terminal controller accepts only a discovered `shellPath` per request —
   no argv/cwd override — so no binding-driven terminal can be opened until that
   seam exists. `bash pwd` = remote root is therefore unproven.
-- **No browser e2e yet.** The DOM assertions for the add-workspace flow and the
-  remote-files flow need a driven browser; the `playwright` connector in this
-  environment is `review-all`, so every call returns `needs_review`. The scripts are
-  not written and no run is claimed; the rules they would assert are already
-  covered as values by unit tests.
-- **Nothing is published.** `npm pack` is verified (39 entries, both halves, no
-  test bed) and tagged `v0.1.0-alpha.0`, but `npm whoami` is `need auth` here, so
-  no dist-tag or prerelease resolution has been proven.
+- **Browser e2e runs over CDP against a live farm cell.** `test/e2e/cdp.mjs` is a
+  dependency-free Chrome DevTools Protocol driver (no playwright). The scripts
+  `add-workspace.mjs` (12/12), `remote-files.mjs` (19/19), `local-viewer.mjs`
+  (7/7 installed phase) and `uninstall.mjs` (5/5) drive a real `0.3.0-rc.4` cell.
+- **Published on npm.** `0.1.0-alpha.0` is under the `alpha` dist-tag; `0.1.0-rc.1`
+  is the feature-freeze candidate. `latest` remains the `0.0.0-stage` placeholder.
 
 ## Verification
 

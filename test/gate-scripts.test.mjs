@@ -14,6 +14,10 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+// The plugin version is read from the manifest, never typed: a release bump must not turn
+// this witness red. (It was a hard-coded 0.1.0-alpha.0 and failed on the rc.1 bump.)
+const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
+const VERSION_RE = VERSION.split('.').join('\\.')
 
 function run(args, cwd = ROOT) {
   const r = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' })
@@ -70,8 +74,8 @@ test('a version that drifted between the two manifests is a FAIL', () => {
   })
   const r = run([join(ROOT, 'scripts', 'release-check.mjs'), '--root', dir])
   assert.equal(r.status, 1)
-  assert.match(r.out, /^FAIL version-lockstep — .*package 9\.9\.9 vs plugin 0\.1\.0-alpha\.0$/m)
-  assert.match(r.out, /^FAIL changelog — CHANGELOG carries the released version: CHANGELOG 0\.1\.0-alpha\.0 vs package 9\.9\.9$/m)
+  assert.match(r.out, new RegExp('^FAIL version-lockstep — .*package 9\\.9\\.9 vs plugin ' + VERSION_RE + '\u0024', 'm'))
+  assert.match(r.out, new RegExp('^FAIL changelog — CHANGELOG carries the released version: CHANGELOG ' + VERSION_RE + ' vs package 9\\.9\\.9\u0024', 'm'))
   assert.match(r.out, /release-check: \d+ passed, 2 failed, \d+ skipped/)
 })
 

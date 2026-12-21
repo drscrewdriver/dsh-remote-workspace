@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-12-21
+
+Feature freeze for the first release candidate: the six-cell version matrix, the
+full local gate, and the browser e2e walks (add-workspace, remote-files, local-viewer)
+are green against a real 0.3.0-rc.4 farm cell; the alpha line is published on npm
+under the `alpha` dist-tag.
+
 ### Added
 
 - `scripts/runners/farm.mjs` and `scripts/verify-matrix.mjs --cell <version>`: run a
