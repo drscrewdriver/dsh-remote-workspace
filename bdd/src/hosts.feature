@@ -1,11 +1,11 @@
 # @bdd-source: src/hosts.ts
 # @bdd-anchor: HostEntry
+# @bdd-anchor: ExecHostOffer
+# @bdd-anchor: execHostHandleOf
 # @bdd-anchor: HostSource
 # @bdd-anchor: HostsResult
 # @bdd-anchor: HostServiceLike
-# @bdd-anchor: HostFallback
-# @bdd-anchor: normalizeHosts
-# @bdd-hash: cc8edd11c8f9
+# @bdd-hash: fe344743b6ce
 
 Feature: hosts
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: hosts
 
   Scenario: 【现状】hosts 的导出面与锚点一致
     Given 源码文件 "src/hosts.ts" 存在于当前工作树
-    And 其导出面包含 `HostEntry`、`HostSource`、`HostsResult`、`HostServiceLike`、`HostFallback`、`normalizeHosts`
+    And 其导出面包含 `HostEntry`、`ExecHostOffer`、`execHostHandleOf`、`HostSource`、`HostsResult`、`HostServiceLike`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/hosts.feature 的锚点与源码导出一一对应
 

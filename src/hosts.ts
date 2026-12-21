@@ -15,6 +15,38 @@ export interface HostEntry {
   readonly name: string
 }
 
+/** One host the Host's execution-host service offers: its HANDLE and how it is displayed. */
+export interface ExecHostOffer {
+  readonly handle?: unknown
+  readonly displayName?: unknown
+}
+
+/**
+ * The HANDLE the Host's `toolExecHosts.set(session, target)` accepts for one ssh alias.
+ *
+ * `toolExecHosts.hosts()` lists execution hosts by handle; the ssh family registers each
+ * host as `ssh-<alias>` (dsh-exec-host-ssh `handle`). A binding stores the bare ssh ALIAS
+ * because that is what `ssh` resolves. Handing the alias to `set()` throws `unknown host`,
+ * the admission answers ok:false, and the pre-step hook rejects the turn: the session ends
+ * `blocked` in about 40 ms and `bash pwd` never runs (findings 24). This maps one to the
+ * other from the Host's own list; a handle equal to the alias is taken as-is.
+ * @param offers - the value `hosts()` returned (array of offers), or anything else.
+ * @param alias - the ssh alias a binding names.
+ * @returns the handle to pass to `set`, or null when this Host offers no such host.
+ */
+export function execHostHandleOf(offers: unknown, alias: string): string | null {
+  if (!Array.isArray(offers) || typeof alias !== 'string' || alias.trim() === '') return null
+  const names = new Set<string>()
+  for (const offer of offers as readonly ExecHostOffer[]) {
+    if (offer === null || typeof offer !== 'object') continue
+    if (typeof offer.handle === 'string' && offer.handle.trim() !== '') names.add(offer.handle)
+  }
+  if (names.has(alias)) return alias
+  const sshHandle = 'ssh-' + alias
+  if (names.has(sshHandle)) return sshHandle
+  return null
+}
+
 /** Where the hosts came from; `none` means the service was absent or unreadable. */
 export type HostSource = 'exec-host' | 'ssh-config' | 'none'
 

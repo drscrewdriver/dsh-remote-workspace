@@ -20,7 +20,7 @@ import { readFile, searchFiles, writeFile } from './files.ts'
 import { createSshGitRead } from './git-read.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
-import { listHosts, type HostServiceLike } from './hosts.ts'
+import { execHostHandleOf, listHosts, type HostServiceLike } from './hosts.ts'
 import { readSshConfig } from './ssh-config.ts'
 import { registerRemoteRoutes, type WebServerLike } from './remote-routes.ts'
 import { createAdmission } from './session-admission.ts'
@@ -65,6 +65,8 @@ export function resolveDshHome(env: NodeJS.ProcessEnv = process.env): string {
 interface ExecHostService {
   readonly selectionOf?: (session: unknown) => unknown
   readonly set?: (session: unknown, target: unknown) => Promise<unknown>
+  /** The handles this Host offers: `{handle, displayName, local}` rows. */
+  readonly hosts?: () => unknown
 }
 
 interface AdmissionHost extends HookHost {
@@ -126,8 +128,20 @@ export function attachAdmission(ctx: Context, registry: SessionRegistry = create
         if (session === undefined) {
           return { ok: false, error: 'this host has not published the session yet: bind it by opening the workspace again' }
         }
+        // A binding stores the ssh ALIAS; set() takes the Host's execution-host HANDLE
+        // (`ssh-<alias>`). Passing the alias threw `unknown host`, so every pre-step was
+        // rejected and the turn ended blocked without running anything (findings 24).
+        let handle: string | null = null
         try {
-          await execHosts.set?.(session, { host: target.host, cwd: target.root })
+          handle = execHostHandleOf(execHosts.hosts?.(), target.host)
+        } catch {
+          handle = null
+        }
+        if (handle === null) {
+          return { ok: false, error: `this host offers no execution host for ${target.host}` }
+        }
+        try {
+          await execHosts.set?.(session, { host: handle, cwd: target.root })
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : String(error) }
         }

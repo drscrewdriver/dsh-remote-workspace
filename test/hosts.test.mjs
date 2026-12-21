@@ -6,7 +6,7 @@
 // not an error.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { listHosts, normalizeHosts } from '../src/hosts.ts'
+import { execHostHandleOf, listHosts, normalizeHosts } from '../src/hosts.ts'
 
 test('a host entry carries a name and nothing else: no pre-selection field exists', () => {
   const [entry] = normalizeHosts([{ name: 'build-box', local: false, active: true, ssh: { port: 22 } }])
@@ -111,4 +111,22 @@ test('an empty answer is not an answer: the user own ssh config still fills the 
 test('an empty answer with no fallback keeps the family name, so the caller can tell', () => {
   assert.deepEqual(listHosts({ listHosts: () => [] }, 'modern'), { hosts: [], source: 'exec-host' })
   assert.deepEqual(listHosts({ listHosts: () => [] }, 'compat-0.2'), { hosts: [], source: 'ssh-config' })
+})
+
+test('execHostHandleOf: the ssh alias a binding names maps to the handle set() takes', () => {
+  // findings 24: toolExecHosts.set() answered `unknown host wslremote` (handles are ssh-<alias>),
+  // the admission returned ok:false and the pre-step rejected the turn. Negative control:
+  // dropping the ssh- lookup makes the first assertion red.
+  const offers = [{ handle: 'local', local: true }, { handle: 'ssh-wslremote', displayName: 'wslremote' }]
+  assert.equal(execHostHandleOf(offers, 'wslremote'), 'ssh-wslremote')
+  assert.equal(execHostHandleOf(offers, 'local'), 'local', 'a handle equal to the alias is taken as-is')
+  assert.equal(execHostHandleOf([{ handle: 'ssh-a' }, { handle: 'ssh-b' }], 'b'), 'ssh-b')
+})
+
+test('execHostHandleOf: no offer means null, never a made-up handle', () => {
+  assert.equal(execHostHandleOf([], 'wslremote'), null)
+  assert.equal(execHostHandleOf(undefined, 'wslremote'), null)
+  assert.equal(execHostHandleOf([{ handle: 'ssh-other' }], 'wslremote'), null)
+  assert.equal(execHostHandleOf([{ handle: '' }, null, 7], 'wslremote'), null)
+  assert.equal(execHostHandleOf([{ handle: 'ssh-x' }], ''), null)
 })
