@@ -13,6 +13,9 @@
 // menu entry -- a DIFFERENT hole, held by the Host's own local picker -- and so
 // proved nothing about this package.
 //
+// Acceptance: @MP-1 (REQ-R1) -- pick a host, walk a remote directory, create the workspace;
+// the assertions below are the executable form of that scenario, so this file names it.
+//
 // Usage: DSH_REMOTE_E2E_URL='http://127.0.0.1:3105/?token=…' node test/e2e/add-workspace.mjs
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { launch, openPage, closeAll } from './cdp.mjs'

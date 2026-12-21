@@ -30,6 +30,33 @@ export interface HostServiceLike {
   readonly listHosts?: () => unknown
 }
 
+/**
+ * What may answer when the Host offers no host service at all.
+ *
+ * A stock 0.3 web cell registers `webServer` and `sessions` but nothing that lists hosts,
+ * so without a fallback the picker is an honest dead end (findings 14). The fallback is the
+ * user's OWN ssh config: aliases only, never a guess, and never consulted while the Host
+ * itself can answer.
+ */
+export interface HostFallback {
+  /** The user's ssh aliases; absent means this deployment has no fallback source. */
+  readonly sshConfig?: () => { readonly hosts: readonly string[]; readonly error?: string }
+}
+
+/** Aliases as entries: the same one-field shape the service path produces. */
+function namesToEntries(names: readonly string[]): HostEntry[] {
+  const seen = new Set<string>()
+  const hosts: HostEntry[] = []
+  for (const raw of names) {
+    if (typeof raw !== 'string') continue
+    const name = raw.trim()
+    if (name === '' || seen.has(name)) continue
+    seen.add(name)
+    hosts.push({ name })
+  }
+  return hosts
+}
+
 function nameOf(raw: unknown): string | null {
   if (raw === null || typeof raw !== 'object') return null
   const name = (raw as { name?: unknown }).name
@@ -65,10 +92,32 @@ export function normalizeHosts(raw: unknown): HostEntry[] {
  * for 0.2), and nothing else is consulted: no env var, no config key, no cache that
  * could outlive the host it described.
  */
-export function listHosts(service: HostServiceLike | null | undefined, family: Family): HostsResult {
+export function listHosts(
+  service: HostServiceLike | null | undefined,
+  family: Family,
+  fallback?: HostFallback,
+): HostsResult {
   const source: HostSource = family === 'modern' ? 'exec-host' : family === 'compat-0.2' ? 'ssh-config' : 'none'
   if (source === 'none') return { hosts: [], source }
-  if (typeof service?.listHosts !== 'function') return { hosts: [], source: 'none' }
+  if (typeof service?.listHosts !== 'function') {
+    // No host service: the only remaining honest source is the user's own ssh config, and
+    // only when this deployment injected one. A host that answers is never overridden.
+    if (typeof fallback?.sshConfig !== 'function') return { hosts: [], source: 'none' }
+    try {
+      const read = fallback.sshConfig()
+      return {
+        hosts: namesToEntries(read.hosts),
+        source: 'ssh-config',
+        ...(typeof read.error === 'string' ? { error: read.error } : {}),
+      }
+    } catch (error) {
+      return {
+        hosts: [],
+        source: 'none',
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
+  }
   try {
     return { hosts: normalizeHosts(service.listHosts()), source }
   } catch (error) {

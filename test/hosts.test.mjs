@@ -56,3 +56,38 @@ test('no hosts means an empty list the caller can render, not a failure', () => 
   const r = listHosts({ listHosts: () => [] }, 'modern')
   assert.deepEqual(r, { hosts: [], source: 'exec-host' })
 })
+test('no host service falls back to the user own ssh config, and names that source', () => {
+  // findings 14: a stock 0.3 web cell registers no host service, so this fallback is the
+  // only way the picker can offer anything. The negative control is dropping the call:
+  // with the fallback removed the answer goes back to an empty list.
+  const r = listHosts(undefined, 'modern', { sshConfig: () => ({ hosts: ['b', 'a', 'b'] }) })
+  assert.equal(r.source, 'ssh-config')
+  assert.deepEqual(r.hosts.map((h) => h.name), ['b', 'a'], 'order is the file order, duplicates collapse')
+})
+
+test('a host service that answers is never overridden by the fallback', () => {
+  const service = { listHosts: () => [{ name: 'from-host' }] }
+  const fallback = { sshConfig: () => { throw new Error('the fallback must not be consulted') } }
+  const r = listHosts(service, 'modern', fallback)
+  assert.equal(r.source, 'exec-host')
+  assert.deepEqual(r.hosts.map((h) => h.name), ['from-host'])
+})
+
+test('an unsupported family gets no fallback either: this host cannot mount the feature', () => {
+  const r = listHosts(undefined, 'unsupported', { sshConfig: () => ({ hosts: ['b'] }) })
+  assert.deepEqual(r, { hosts: [], source: 'none' })
+})
+
+test('a fallback that reports a read failure keeps the reason and an empty list', () => {
+  const r = listHosts(undefined, 'modern', { sshConfig: () => ({ hosts: [], error: 'permission denied' }) })
+  assert.deepEqual(r.hosts, [])
+  assert.equal(r.source, 'ssh-config')
+  assert.equal(r.error, 'permission denied')
+})
+
+test('a fallback that throws is an empty list with a reason, never a crash', () => {
+  const r = listHosts(undefined, 'modern', { sshConfig: () => { throw new Error('no home') } })
+  assert.deepEqual(r.hosts, [])
+  assert.equal(r.source, 'none')
+  assert.equal(r.error, 'no home')
+})

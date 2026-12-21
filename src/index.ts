@@ -21,6 +21,7 @@ import { createSshGitRead } from './git-read.ts'
 import { detectFamily, type ServiceProbe } from './compat/family.ts'
 import { mountProvider, type MountContext } from './compat/mount.ts'
 import { listHosts, type HostServiceLike } from './hosts.ts'
+import { readSshConfig } from './ssh-config.ts'
 import { registerRemoteRoutes, type WebServerLike } from './remote-routes.ts'
 import { createAdmission } from './session-admission.ts'
 import { createSessionBindingIndex, type SessionBindingIndex } from './session-binding.ts'
@@ -230,7 +231,9 @@ export function attachRemoteApi(ctx: Context): void {
       hosts: () => {
         const family = detectFamily(host).family
         const service = (host.get?.('toolExecHosts') ?? host.get?.('execHosts') ?? host.get?.('environment')) as HostServiceLike | undefined
-        return listHosts(service, family).hosts.map((entry) => entry.name)
+        // A cell that registers no host service still has an ~/.ssh/config; the picker reads
+        // the aliases out of it rather than pretending the machine has no hosts (findings 14).
+        return listHosts(service, family, { sshConfig: () => readSshConfig() }).hosts.map((entry) => entry.name)
       },
       // Phase 5: the files adapter is ours (findings §6 -- the Host has no file face).
       // It is built on the user's own ssh, so a host the picker offered is a host this
