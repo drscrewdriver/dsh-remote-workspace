@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1-rc.1] - 2026-12-24
+
+First release candidate for DSH 0.4.0-alpha.1. Modern sessions now prefer the host `execHostPolicy` service: `setAllowedHosts([{kind:'exec-host', id, cwd}])` plus `setCurrentHost(agent, host)`, with `claimOf` reading `currentHost` and the snapshot match; legacy `toolExecHosts`/`execHosts.selectionOf` remains as fallback. Host listing accepts both `.list()` and `.listHosts()`, and display names fall back to `handle`. `MODERN_RANGE` and declarations widen to `>=0.3.0-alpha.1 <0.5.0-0`; BDD shadow mirrors and test coverage are updated (463 tests: 457 pass, 6 skipped, 0 fail).
+
 ## [0.2.0] - 2026-12-22
 
 Second minor release and the first stable with a remote terminal. Ships the same
