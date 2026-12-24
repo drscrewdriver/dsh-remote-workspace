@@ -9,9 +9,9 @@
     ".tsx"
   ],
   "expect": {
-    "files": 45,
-    "mirrors": 45,
-    "anchors": 238
+    "files": 46,
+    "mirrors": 46,
+    "anchors": 243
   },
   "mirrors": [
     {
@@ -89,6 +89,10 @@
     {
       "src": "src/compat/doctor.ts",
       "mirror": "bdd/src/compat/doctor.feature"
+    },
+    {
+      "src": "src/compat/exec-policy.ts",
+      "mirror": "bdd/src/compat/exec-policy.feature"
     },
     {
       "src": "src/compat/family.ts",

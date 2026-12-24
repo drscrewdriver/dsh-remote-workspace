@@ -12,7 +12,7 @@ import {
   mountProvider,
   providerFor,
 } from '../src/compat/mount.ts'
-import { ENVIRONMENT_SERVICES, EXEC_HOST_SERVICES } from '../src/compat/family.ts'
+import { ENVIRONMENT_SERVICES, EXEC_HOST_SERVICES, EXEC_POLICY_SERVICES } from '../src/compat/family.ts'
 
 const probe = (...names) => ({ has: (name) => names.includes(name) })
 
@@ -37,7 +37,7 @@ function fakeHost({ services = [], withPlugin = true, pluginThrows = false } = {
 }
 
 test('each family has exactly its own service pair, never a merged list', () => {
-  assert.deepEqual(PROVIDER_SERVICES.modern, [...EXEC_HOST_SERVICES])
+  assert.deepEqual(PROVIDER_SERVICES.modern, ['execHosts', 'toolExecHosts', 'execHostPolicy'])
   assert.deepEqual(PROVIDER_SERVICES['compat-0.2'], [...ENVIRONMENT_SERVICES])
 })
 
@@ -58,8 +58,17 @@ test('a modern host mounts exactly one provider, tagged with its family', () => 
   assert.equal(r.family, 'modern')
   assert.equal(calls.plugin.length, 1)
   assert.equal(calls.plugin[0].plugin.family, 'modern')
-  assert.deepEqual(calls.plugin[0].plugin.services, [...EXEC_HOST_SERVICES])
+  assert.deepEqual(calls.plugin[0].plugin.services, PROVIDER_SERVICES.modern)
   assert.equal('reason' in r, false, 'a mounted receipt carries no refusal')
+})
+
+test('an alpha.1 execHosts+execHostPolicy host mounts the modern provider with all three services', () => {
+  const { ctx, calls } = fakeHost({ services: [...EXEC_POLICY_SERVICES] })
+  const r = mountProvider(ctx)
+  assert.equal(r.mounted, true)
+  assert.equal(r.family, 'modern')
+  assert.equal(calls.plugin.length, 1)
+  assert.deepEqual(calls.plugin[0].plugin.services, ['execHosts', 'toolExecHosts', 'execHostPolicy'])
 })
 
 test('a compat-0.2 host mounts the environment provider, not the exec-host one', () => {

@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   EXEC_HOST_SERVICES,
+  EXEC_POLICY_SERVICES,
   ENVIRONMENT_SERVICES,
   detectFamily,
   filesAdapterOf,
@@ -17,7 +18,16 @@ const probe = (...names) => ({ has: (name) => names.includes(name) })
 
 test('the two service pairs are pinned literally', () => {
   assert.deepEqual(EXEC_HOST_SERVICES, ['execHosts', 'toolExecHosts'])
+  assert.deepEqual(EXEC_POLICY_SERVICES, ['execHosts', 'execHostPolicy'])
   assert.deepEqual(ENVIRONMENT_SERVICES, ['environments', 'toolEnvironments'])
+})
+
+test('alpha.1 execHosts+execHostPolicy pair -> modern too', () => {
+  const r = detectFamily(probe(...EXEC_POLICY_SERVICES))
+  assert.equal(r.family, 'modern')
+  assert.equal(r.supported, true)
+  assert.deepEqual(r.missing, [])
+  assert.equal(r.services.execHostPolicy, true)
 })
 
 test('exec-host pair present -> modern, nothing missing', () => {
@@ -43,7 +53,7 @@ test('half a pair is not a family: it reports unsupported and names the absent s
   const r = detectFamily(probe('execHosts', 'toolEnvironments'))
   assert.equal(r.family, 'unsupported')
   assert.equal(r.supported, false)
-  assert.deepEqual(r.missing, ['toolExecHosts', 'environments'],
+  assert.deepEqual(r.missing, ['toolExecHosts', 'execHostPolicy', 'environments'],
     'a present service names the partner it is missing, in decision order')
 })
 

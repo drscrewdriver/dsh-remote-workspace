@@ -26,7 +26,7 @@ const MODERN = ['0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.
 const COMPAT = ['0.2.3-alpha.4', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3']
 
 test('the two ranges the plan names are pinned literally', () => {
-  assert.equal(MODERN_RANGE, '>=0.3.0-alpha.1 <0.4.0-0')
+  assert.equal(MODERN_RANGE, '>=0.3.0-alpha.1 <0.5.0-0')
   assert.equal(COMPAT_RANGE, '>=0.2.3-alpha.4 <0.3.0-0')
   assert.equal(parseRange(MODERN_RANGE)?.length, 2)
   assert.equal(parseRange('>=1.0.0 || >=2.0.0'), null, 'a shape we cannot read is null, not a guess')
@@ -61,14 +61,14 @@ test('outside both ranges is unsupported, not "close enough"', () => {
 })
 
 test('the two resolvers agree on the whole matrix — one口径 would be unsafe', () => {
-  for (const version of [...MODERN, ...COMPAT, '0.2.3-alpha.3', '0.4.0-0', '0.4.0-alpha.1']) {
+  for (const version of [...MODERN, ...COMPAT, '0.2.3-alpha.3', '0.5.0-0', '0.5.0']) {
     const v = assess(version)
     assert.equal(v.modern.agreed, true, `modern disagreement at ${version}`)
     assert.equal(v.compat.agreed, true, `compat disagreement at ${version}`)
   }
   // Rows where the resolvers genuinely disagree are pinned as disagreeing, so a
   // future "simplification" to one口径 has to delete an assertion, not a comment.
-  for (const version of ['0.3.1-alpha.1', '0.2.4-rc.1']) {
+  for (const version of ['0.3.1-alpha.1', '0.2.4-rc.1', '0.4.0-0', '0.4.0-alpha.1']) {
     const v = assess(version)
     assert.equal(v.modern.agreed && v.compat.agreed, false, `expected disagreement at ${version}`)
     assert.equal(v.supported, false, `${version} must not be promoted by guesswork`)
@@ -128,8 +128,10 @@ test('prerelease ordering follows semver, including the -0 floor', () => {
   assert.equal(cmp('0.3.0-rc.4', '0.3.0-rc.5'), -1)
   assert.equal(cmp('0.3.0-rc.5', '0.3.0'), -1)
   assert.equal(cmp('0.3.0', '0.3.0'), 0)
-  // `<0.4.0-0` is the floor: 0.4.0-0 itself is excluded, anything past it too.
-  assert.equal(satisfies(MODERN_RANGE, '0.4.0-0', { includePrerelease: true }), false)
+  // `<0.5.0-0` is the floor: 0.5.0-0 itself is excluded, anything past it too.
+  assert.equal(satisfies(MODERN_RANGE, '0.5.0-0', { includePrerelease: true }), false)
+  assert.equal(satisfies(MODERN_RANGE, '0.5.0-0', { includePrerelease: false }), false)
+  assert.equal(satisfies(MODERN_RANGE, '0.4.0-0', { includePrerelease: true }), true)
   assert.equal(satisfies(MODERN_RANGE, '0.4.0-0', { includePrerelease: false }), false)
 })
 

@@ -12,8 +12,8 @@
 
 export type Family = 'modern' | 'compat-0.2' | 'unsupported'
 
-/** modern line: the 0.3 tree (alpha.1 and later, below 0.4). */
-export const MODERN_RANGE = '>=0.3.0-alpha.1 <0.4.0-0'
+/** modern line: the 0.3 tree plus 0.4, below 0.5. */
+export const MODERN_RANGE = '>=0.3.0-alpha.1 <0.5.0-0'
 /** compat line: the 0.2 tree from alpha.4 up to (not including) 0.3. */
 export const COMPAT_RANGE = '>=0.2.3-alpha.4 <0.3.0-0'
 

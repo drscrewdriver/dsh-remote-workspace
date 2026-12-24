@@ -11,6 +11,7 @@ import { doctorOf } from '../src/compat/doctor.ts'
 
 const probe = (...names) => ({ has: (name) => names.includes(name) })
 const EXEC = ['execHosts', 'toolExecHosts']
+const POLICY = ['execHosts', 'execHostPolicy']
 const ENV = ['environments', 'toolEnvironments']
 
 test('the report keeps exactly the five fields the plan names', () => {
@@ -27,6 +28,14 @@ test('exec-host services on a 0.3 line -> modern and supported', () => {
   assert.equal(r.services.execHosts, true)
 })
 
+test('alpha.1 execHosts+execHostPolicy services on the supported line -> modern and supported', () => {
+  const r = doctorOf({ version: '0.3.0-rc.4', probe: probe(...POLICY) })
+  assert.equal(r.family, 'modern')
+  assert.equal(r.supported, true)
+  assert.equal(r.services.execHostPolicy, true)
+  assert.deepEqual(r.missing, [])
+})
+
 test('environment services on 0.2.3-alpha.4 -> compat-0.2 and supported', () => {
   const r = doctorOf({ version: '0.2.3-alpha.4', probe: probe(...ENV) })
   assert.equal(r.family, 'compat-0.2')
@@ -34,7 +43,7 @@ test('environment services on 0.2.3-alpha.4 -> compat-0.2 and supported', () => 
 })
 
 test('services without a version in range is NOT supported, even when the family looks right', () => {
-  const r = doctorOf({ version: '0.4.0', probe: probe(...EXEC) })
+  const r = doctorOf({ version: '0.5.0', probe: probe(...EXEC) })
   assert.equal(r.family, 'modern', 'the services are still reported as they are')
   assert.equal(r.supported, false, 'a host outside both ranges is refused')
 })
@@ -43,7 +52,7 @@ test('the right version without services is NOT supported, and names what is mis
   const r = doctorOf({ version: '0.3.0-rc.4', probe: probe() })
   assert.equal(r.family, 'unsupported')
   assert.equal(r.supported, false)
-  assert.deepEqual(r.missing, ['execHosts', 'toolExecHosts', 'environments', 'toolEnvironments'])
+  assert.deepEqual(r.missing, ['execHosts', 'toolExecHosts', 'execHostPolicy', 'environments', 'toolEnvironments'])
 })
 
 test('an unparseable version is refused, never guessed into a family', () => {
@@ -55,5 +64,5 @@ test('an unparseable version is refused, never guessed into a family', () => {
 test('a half pair stays unsupported and names the partner', () => {
   const r = doctorOf({ version: '0.3.0-rc.4', probe: probe('execHosts') })
   assert.equal(r.supported, false)
-  assert.deepEqual(r.missing, ['toolExecHosts'])
+  assert.deepEqual(r.missing, ['toolExecHosts', 'execHostPolicy'])
 })

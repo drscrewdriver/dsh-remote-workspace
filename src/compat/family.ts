@@ -11,6 +11,8 @@
  */
 
 export const EXEC_HOST_SERVICES = ['execHosts', 'toolExecHosts'] as const
+/** alpha.1 pairs the registry with the policy service instead of toolExecHosts. */
+export const EXEC_POLICY_SERVICES = ['execHosts', 'execHostPolicy'] as const
 export const ENVIRONMENT_SERVICES = ['environments', 'toolEnvironments'] as const
 
 // One Family type for the whole plugin: the version gate already names the same
@@ -44,12 +46,16 @@ function safeHas(probe: ServiceProbe | null | undefined, name: string): boolean 
 
 export function detectFamily(probe: ServiceProbe): FamilyReport {
   const services: Record<string, boolean> = {}
-  for (const name of EXEC_HOST_SERVICES) services[name] = safeHas(probe, name)
-  for (const name of ENVIRONMENT_SERVICES) services[name] = safeHas(probe, name)
+  const allServices = new Set<string>([
+    ...EXEC_HOST_SERVICES,
+    ...EXEC_POLICY_SERVICES,
+    ...ENVIRONMENT_SERVICES,
+  ])
+  for (const name of allServices) services[name] = safeHas(probe, name)
 
   const complete = (names: readonly string[]): boolean => names.every((n) => services[n] === true)
 
-  if (complete(EXEC_HOST_SERVICES)) {
+  if (complete(EXEC_HOST_SERVICES) || complete(EXEC_POLICY_SERVICES)) {
     return { family: 'modern', supported: true, services, missing: [] }
   }
   if (complete(ENVIRONMENT_SERVICES)) {
@@ -58,7 +64,7 @@ export function detectFamily(probe: ServiceProbe): FamilyReport {
 
   const missing: string[] = []
   let anyPresent = false
-  for (const names of [EXEC_HOST_SERVICES, ENVIRONMENT_SERVICES]) {
+  for (const names of [EXEC_HOST_SERVICES, EXEC_POLICY_SERVICES, ENVIRONMENT_SERVICES]) {
     const present = names.filter((n) => services[n] === true)
     if (present.length === 0) continue
     anyPresent = true
@@ -67,7 +73,7 @@ export function detectFamily(probe: ServiceProbe): FamilyReport {
   // Nothing registered at all: name every service we looked for, so doctor's
   // `missing` describes the whole gap rather than an empty list that reads as
   // "nothing to report".
-  if (!anyPresent) missing.push(...EXEC_HOST_SERVICES, ...ENVIRONMENT_SERVICES)
+  if (!anyPresent) missing.push(...allServices)
   return { family: 'unsupported', supported: false, services, missing }
 }
 

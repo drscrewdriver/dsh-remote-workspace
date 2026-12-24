@@ -34,6 +34,23 @@ test('a missing host service is an empty list, not an exception', () => {
   assert.deepEqual(listHosts({}, 'modern'), { hosts: [], source: 'none' })
 })
 
+test('alpha.1 execHosts.list() is read, and displayName/handle are name fallbacks', () => {
+  const svc = {
+    list: () => [
+      { handle: 'ssh-build', displayName: 'Build Box' },
+      { handle: 'plain' },
+      { handle: 'named', displayName: 'Display', name: 'Name wins' },
+    ],
+  }
+  const r = listHosts(svc, 'modern')
+  assert.equal(r.source, 'exec-host')
+  assert.deepEqual(r.hosts, [{ name: 'Build Box' }, { name: 'plain' }, { name: 'Name wins' }])
+  assert.deepEqual(normalizeHosts([{ displayName: '  ' }, { displayName: ' D ' }, { name: '  ', handle: 'h' }]), [
+    { name: 'D' },
+    { name: 'h' },
+  ])
+})
+
 test('a service that throws yields an empty list with a reason, never a crash', () => {
   const svc = { listHosts: () => { throw new Error('ssh config unreadable') } }
   const r = listHosts(svc, 'modern')

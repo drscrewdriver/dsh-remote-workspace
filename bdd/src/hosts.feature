@@ -5,7 +5,7 @@
 # @bdd-anchor: HostSource
 # @bdd-anchor: HostsResult
 # @bdd-anchor: HostServiceLike
-# @bdd-hash: fe344743b6ce
+# @bdd-hash: c010f01b2a41
 
 Feature: hosts
   作为本仓维护者

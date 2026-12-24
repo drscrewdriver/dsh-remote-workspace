@@ -22,7 +22,8 @@ export interface ExecHostOffer {
 }
 
 /**
- * The HANDLE the Host's `toolExecHosts.set(session, target)` accepts for one ssh alias.
+ * The HANDLE the Host's old `toolExecHosts.set(session, target)` / alpha.1
+ * `execHostPolicy.setCurrentHost(agent, host)` accepts for one ssh alias.
  *
  * `toolExecHosts.hosts()` lists execution hosts by handle; the ssh family registers each
  * host as `ssh-<alias>` (dsh-exec-host-ssh `handle`). A binding stores the bare ssh ALIAS
@@ -60,6 +61,8 @@ export interface HostsResult {
 /** The one method this module reads; the service's remaining surface stays untouched. */
 export interface HostServiceLike {
   readonly listHosts?: () => unknown
+  /** alpha.1 `execHosts.list()`: ExecHostInfo rows (`handle`, `displayName`). */
+  readonly list?: () => unknown
 }
 
 /**
@@ -91,10 +94,13 @@ function namesToEntries(names: readonly string[]): HostEntry[] {
 
 function nameOf(raw: unknown): string | null {
   if (raw === null || typeof raw !== 'object') return null
-  const name = (raw as { name?: unknown }).name
-  if (typeof name !== 'string') return null
-  const trimmed = name.trim()
-  return trimmed === '' ? null : trimmed
+  const candidate = raw as { name?: unknown; displayName?: unknown; handle?: unknown }
+  for (const value of [candidate.name, candidate.displayName, candidate.handle]) {
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (trimmed !== '') return trimmed
+  }
+  return null
 }
 
 function isLocal(raw: unknown): boolean {
@@ -134,7 +140,11 @@ export function listHosts(
   // reads the USER's own `~/.ssh/config`, which is the user's data and not the Host's
   // feature. So the fallback is still offered; `source` says which file answered.
   if (source === 'none' && typeof fallback?.sshConfig !== 'function') return { hosts: [], source }
-  const readService = service?.listHosts
+  const readService = typeof service?.listHosts === 'function'
+    ? service.listHosts
+    : typeof service?.list === 'function'
+      ? service.list
+      : undefined
   const asked = typeof readService === 'function'
   let answered: HostEntry[] = []
   if (asked) {

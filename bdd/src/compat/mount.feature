@@ -5,7 +5,7 @@
 # @bdd-anchor: MountRefusal
 # @bdd-anchor: MountResult
 # @bdd-anchor: MountContext
-# @bdd-hash: c7de646d5015
+# @bdd-hash: a68d55386933
 
 Feature: compat/mount
   作为本仓维护者

@@ -15,7 +15,7 @@
  *      the first call.
  */
 
-import { detectFamily, EXEC_HOST_SERVICES, ENVIRONMENT_SERVICES } from './family.ts'
+import { detectFamily, EXEC_HOST_SERVICES, EXEC_POLICY_SERVICES, ENVIRONMENT_SERVICES } from './family.ts'
 import type { Family } from './family.ts'
 
 /** The service id the client half and the tools resolve. */
@@ -23,7 +23,7 @@ export const PROVIDER_NAME = 'remote-workspace-provider'
 
 /** Which pair of host services a mounted provider may lean on. */
 export const PROVIDER_SERVICES: Readonly<Record<'modern' | 'compat-0.2', readonly string[]>> = {
-  modern: EXEC_HOST_SERVICES,
+  modern: [...new Set([...EXEC_HOST_SERVICES, ...EXEC_POLICY_SERVICES])],
   'compat-0.2': ENVIRONMENT_SERVICES,
 }
 

@@ -5,7 +5,7 @@
 # @bdd-anchor: ParsedVersion
 # @bdd-anchor: parseVersion
 # @bdd-anchor: compareVersions
-# @bdd-hash: 54228290cc4f
+# @bdd-hash: 96d6505e4dfd
 
 Feature: compat/gate
   作为本仓维护者
