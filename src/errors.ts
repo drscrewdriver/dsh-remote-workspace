@@ -47,9 +47,16 @@ export interface RemoteFailure {
 }
 
 /** The refusal a worktree of a remote workspace gets, before any network call. */
-export const HOST_SWITCH_AFTER_WORKTREE =
+export const WORKTREE_UNSUPPORTED_MESSAGE =
   'a remote workspace cannot host a worktree: the host would have to move the worktree between machines,'
   + ' which it cannot do -- run the worktree from a local workspace instead'
+
+/**
+ * @deprecated Misleading historical name: this constant is the refusal
+ * sentence for a remote worktree, not a host-switch threshold. Use
+ * {@link WORKTREE_UNSUPPORTED_MESSAGE}; kept as an alias for consumers.
+ */
+export const HOST_SWITCH_AFTER_WORKTREE = WORKTREE_UNSUPPORTED_MESSAGE
 
 /** What an adapter can tell us about a failure, if it knows anything. */
 export interface HostFailureInput {
@@ -151,7 +158,7 @@ export function remoteFailure(kind: RemoteCode, detail?: string): RemoteFailure 
     'cancelled': 'the request was cancelled before it ran: nothing was executed remotely',
     'known-hosts-missing': 'the host is not in known_hosts (or its key changed): add the key and confirm its fingerprint',
     'remote-gone': 'the remote directory is gone: recreate it on the host, or add another workspace',
-    'worktree-unsupported': HOST_SWITCH_AFTER_WORKTREE,
+    'worktree-unsupported': WORKTREE_UNSUPPORTED_MESSAGE,
   }
   const fallback = base[kind] ?? 'the request failed'
   return fail(kind, detail === undefined || detail.trim() === '' ? fallback : detail + ' -- ' + fallback)
@@ -164,5 +171,5 @@ export function remoteFailure(kind: RemoteCode, detail?: string): RemoteFailure 
  * @param worktree - whether the session runs inside a worktree.
  */
 export function refuseWorktree(worktree: boolean): RemoteFailure | null {
-  return worktree ? fail('worktree-unsupported', HOST_SWITCH_AFTER_WORKTREE) : null
+  return worktree ? fail('worktree-unsupported', WORKTREE_UNSUPPORTED_MESSAGE) : null
 }

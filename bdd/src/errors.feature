@@ -1,11 +1,11 @@
 # @bdd-source: src/errors.ts
 # @bdd-anchor: RemoteCode
 # @bdd-anchor: RemoteFailure
+# @bdd-anchor: WORKTREE_UNSUPPORTED_MESSAGE
 # @bdd-anchor: HOST_SWITCH_AFTER_WORKTREE
 # @bdd-anchor: HostFailureInput
 # @bdd-anchor: classifyHostFailure
-# @bdd-anchor: remoteFailure
-# @bdd-hash: 21183ab8595d
+# @bdd-hash: 7e36560d9a39
 
 Feature: errors
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: errors
 
   Scenario: 【现状】errors 的导出面与锚点一致
     Given 源码文件 "src/errors.ts" 存在于当前工作树
-    And 其导出面包含 `RemoteCode`、`RemoteFailure`、`HOST_SWITCH_AFTER_WORKTREE`、`HostFailureInput`、`classifyHostFailure`、`remoteFailure`
+    And 其导出面包含 `RemoteCode`、`RemoteFailure`、`WORKTREE_UNSUPPORTED_MESSAGE`、`HOST_SWITCH_AFTER_WORKTREE`、`HostFailureInput`、`classifyHostFailure`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/errors.feature 的锚点与源码导出一一对应
 

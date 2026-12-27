@@ -7,10 +7,17 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   HOST_SWITCH_AFTER_WORKTREE,
+  WORKTREE_UNSUPPORTED_MESSAGE,
   classifyHostFailure,
   refuseWorktree,
   remoteFailure,
 } from '../src/errors.ts'
+
+test('WORKTREE_UNSUPPORTED_MESSAGE is the canonical refusal and the legacy alias still points at it', () => {
+  assert.equal(typeof WORKTREE_UNSUPPORTED_MESSAGE, 'string')
+  assert.equal(HOST_SWITCH_AFTER_WORKTREE, WORKTREE_UNSUPPORTED_MESSAGE)
+  assert.equal(remoteFailure('worktree-unsupported').message, WORKTREE_UNSUPPORTED_MESSAGE)
+})
 
 const PREFIX = 'remoteWorkspace/'
 

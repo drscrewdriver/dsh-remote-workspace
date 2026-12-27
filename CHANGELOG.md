@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.2-rc.1] - 2026-12-27
+
+### Changed
+
+- **常量名与语义对齐**：`src/errors.ts` 的 `HOST_SWITCH_AFTER_WORKTREE` 实际是「远程工作区不能作为 worktree 寄宿」的拒绝文案，名字与含义不符；新名 `WORKTREE_UNSUPPORTED_MESSAGE` 为规范名，旧名保留为 `@deprecated` 别名（值不变，`worktree-unsupported` 的 `remoteFailure` 与 `refuseWorktree` 都改引用新名）。`test/errors.test.mjs` 新增断言锁定两者同值。远端行为未变；DSH 0.4.0-rc.1 上 `execHostPolicy` 分支仍走既有 alpha.1 适配。
 
 ## [0.2.1-rc.1] - 2026-12-24
 
