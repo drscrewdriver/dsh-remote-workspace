@@ -4,7 +4,7 @@
 # @bdd-anchor: FlowCopy
 # @bdd-anchor: COPY
 # @bdd-anchor: RemoteWorkspaceDirectoryFlow
-# @bdd-hash: fefbfe836a5c
+# @bdd-hash: 0f2492b2356f
 
 Feature: client/directory-flow
   作为本仓维护者

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { BindingStore, placeholderOf } from '../src/bindings.ts'
 import { MARKER_NAME, listPlaceholderEntries, readMarker } from '../src/placeholder.ts'
 import { Workspaces, WorkspaceError } from '../src/workspaces.ts'
+import { defaultTitleOf } from '../src/workspaces.ts'
 
 async function home() {
   return mkdtemp(join(tmpdir(), 'dsh-workspaces-'))
@@ -170,8 +171,27 @@ test('the registry call is positional, as the Host declares it', async () => {
   assert.equal(outcome.registry, 'created')
   assert.equal(typeof rec.calls[0].path, 'string', 'the Host receives a path string, never an options bag')
   assert.equal(rec.calls[0].path, outcome.binding.placeholder)
-  assert.equal(rec.calls[0].title, undefined, 'an empty title is omitted, not sent as a blank string')
+  // A blank title used to be dropped, and the Host then defaulted to the basename
+  // of the local placeholder -- always "root". The remote folder name is used now.
+  assert.equal(rec.calls[0].title, 'proj', 'a blank title falls back to the remote folder name')
+  assert.equal(outcome.binding.title, 'proj')
   // The options-bag shape is exactly what the real Host rejects in realpathNormalize; the strict
   // fake throws the same TypeError, so this assertion pins the reason, not just the symptom.
   assert.throws(() => rec.registry.create({ root: '/data/proj' }), /path/, 'the fake refuses the object shape the Host refuses')
+})
+
+test('an explicit workspace name is what the Host registers and the binding keeps', async () => {
+  const dshHome = await home()
+  const rec = recorder()
+  const ws = service(dshHome, { registry: rec.registry })
+  const outcome = await ws.create({ host: 'build-box', root: '/data/remote-workspace/coding', title: 'remote-coding' })
+  assert.equal(rec.calls[0].title, 'remote-coding')
+  assert.equal(outcome.binding.title, 'remote-coding')
+})
+
+test('defaultTitleOf names the remote folder, never the placeholder', () => {
+  assert.equal(defaultTitleOf('/data/remote-workspace/coding'), 'coding')
+  assert.equal(defaultTitleOf('/data/proj/'), 'proj')
+  assert.equal(defaultTitleOf('D:\\data\\proj'), 'proj')
+  assert.equal(defaultTitleOf('/'), '')
 })

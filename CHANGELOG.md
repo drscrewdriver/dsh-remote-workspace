@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5-rc.1] - 2026-12-30
+
+**修复：侧栏工作区名总是 "root"。** 侧栏标题来自 Host 的 workspace registry。插件创建
+工作区时没有传 title，Host 便用注册路径（本机占位目录 `…/<id>/root`）的最后一段作默认值——
+每一条远程工作区都叫 `root`（desktop profile 0.2.4 实测：registry 标题 `root`、绑定
+`title: ""`；对话框里也不存在"工作区名称"这个字段）。
+
+### Changed
+
+- **`src/client/directory-flow.tsx`**：目录页新增「工作区名称 / Workspace name」输入框
+  （`data-role="workspace-name"`），提交时作为 `title` 随 create 发出（留空则不发送）。
+- **`src/client/bridge.ts`**：`create` 透传 `title`。
+- **`src/workspaces.ts`**：新增 `defaultTitleOf(root)`——未给出名称时用**远端根**的最后一段
+  （`/data/remote-workspace/coding` → `coding`），不再落到占位目录的 `root`；`create` 把
+  有效标题同时写给 Host registry（第 2 参）与绑定记录。
+- **`test/workspaces.test.mjs`**：空标题断言从 `undefined` 改为远端目录名；新增显式名称
+  透传测试与 `defaultTitleOf` 用例（POSIX 尾斜杠 / Windows 根 / `/`）。
+
+### 迁移说明
+
+旧绑定（title 为空）在 registry 中已写作 `root`，本版不会自动改名：侧栏把该工作区重命名，
+或删除后按新对话框重建即可（创建时可以填名称）。
+
 ## [0.2.4] - 2026-12-30
 
 **正式版**：与 `0.2.4-rc.1` 同构建转正（代码一致，经 rc 通道验证：npm `rc`=0.2.4-rc.1 复核通过）。

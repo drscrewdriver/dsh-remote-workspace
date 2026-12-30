@@ -63,7 +63,7 @@ export interface HostFace {
    * Create the workspace the page has picked. Optional for the same reason as the rest:
    * a Host that cannot register workspaces gets an honest note, never a silent no-op.
    */
-  readonly create?: (input: { host: string; root: string }) => Promise<unknown>
+  readonly create?: (input: { host: string; root: string; title?: string }) => Promise<unknown>
   /** The claim one session holds; the Session panel section reads only this. */
   readonly bindings?: (sessionId?: string) => Promise<unknown>
   /** Read-only git status for a repo path the session's root owns; absent means no Changes. */
@@ -106,6 +106,8 @@ export interface FlowCopy {
   readonly committing: string
   readonly created: string
   readonly noCreate: string
+  readonly nameLabel: string
+  readonly namePlaceholder: string
 }
 
 /** zh/en copy. The plugin ships both; the Host's own language decides. */
@@ -132,6 +134,8 @@ export const COPY: Readonly<Record<'zh' | 'en', FlowCopy>> = {
     committing: '正在创建工作区…',
     created: '已创建工作区',
     noCreate: '这台 Host 没有开放工作区创建。',
+    nameLabel: '工作区名称',
+    namePlaceholder: '工作区名称（留空则用目录名）',
   },
   en: {
     title: 'Add a remote workspace',
@@ -155,6 +159,8 @@ export const COPY: Readonly<Record<'zh' | 'en', FlowCopy>> = {
     committing: 'Creating the workspace…',
     created: 'Workspace created',
     noCreate: 'This Host does not expose workspace creation.',
+    nameLabel: 'Workspace name',
+    namePlaceholder: 'Workspace name (blank: folder name)',
   },
 }
 
@@ -194,6 +200,7 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
   const [dir, setDir] = useState<DirView>(DIR_IDLE)
   const [typed, setTyped] = useState('')
   const [newName, setNewName] = useState('')
+  const [name, setName] = useState('')
   const [commit, setCommit] = useState<CommitView>(COMMIT_IDLE)
   const commits = useRef(new WorkspaceCommits())
   const generation = useRef(0)
@@ -252,6 +259,7 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       setDir(DIR_IDLE)
       setTyped('')
       setNewName('')
+      setName('')
       commits.current.reset()
       setCommit(COMMIT_IDLE)
       return
@@ -308,7 +316,8 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       setCommit(commits.current.settle(started.key, { ok: false, message: copy.noCreate }).view)
       return
     }
-    create({ host, root: started.view.root })
+    const title = name.trim()
+    create({ host, root: started.view.root, ...(title === '' ? {} : { title }) })
       .then((raw) => {
         const settled = commits.current.settle(started.key, { ok: true, id: idOf(raw) })
         setCommit(settled.view)
@@ -429,6 +438,15 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
         { key: 'chosenDir', 'data-role': 'chosen-dir' },
         `${copy.chosenDir}: ${dir.chosen}`,
       ),
+      dir.chosen !== null && createElement('input', {
+        key: 'wsName',
+        type: 'text',
+        'data-role': 'workspace-name',
+        'aria-label': copy.nameLabel,
+        placeholder: copy.namePlaceholder,
+        value: name,
+        onChange: (event: { target: { value: string } }) => setName(event.target.value),
+      }),
       dir.chosen !== null && createElement(
         'button',
         {

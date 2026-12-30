@@ -55,6 +55,18 @@ export interface CreateInput {
   readonly title?: string
 }
 
+/**
+ * The display title a workspace gets when the caller named none: the last path
+ * segment of the REMOTE root (`/data/proj` -> `proj`), which is what the user sees
+ * in the sidebar. Never the basename of the local placeholder: that segment is
+ * always `root`, so every titleless workspace showed up as "root".
+ */
+export function defaultTitleOf(root: string): string {
+  const trimmed = root.replace(/[\\/]+$/, '')
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  return trimmed.slice(cut + 1).trim()
+}
+
 export interface CreateOutcome {
   readonly binding: Binding
   /** false when host+root already existed: the second click created nothing. */
@@ -134,7 +146,8 @@ export class Workspaces {
   async create(input: CreateInput): Promise<CreateOutcome> {
     const host = normalizeHost(input?.host)
     const root = normalizeRootPath(input?.root)
-    const title = typeof input?.title === 'string' ? input.title.trim() : ''
+    const asked = typeof input?.title === 'string' ? input.title.trim() : ''
+    const title = asked === '' ? defaultTitleOf(root) : asked
     return this.serialized(() => this.createLocked(host, root, title))
   }
 

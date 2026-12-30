@@ -4,8 +4,8 @@
 # @bdd-anchor: WorkspaceRegistryLike
 # @bdd-anchor: WorkspacesOptions
 # @bdd-anchor: CreateInput
-# @bdd-anchor: CreateOutcome
-# @bdd-hash: a2cb89a69928
+# @bdd-anchor: defaultTitleOf
+# @bdd-hash: d1b0b80670f8
 
 Feature: workspaces
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: workspaces
 
   Scenario: 【现状】workspaces 的导出面与锚点一致
     Given 源码文件 "src/workspaces.ts" 存在于当前工作树
-    And 其导出面包含 `WorkspaceErrorCode`、`WorkspaceError`、`WorkspaceRegistryLike`、`WorkspacesOptions`、`CreateInput`、`CreateOutcome`
+    And 其导出面包含 `WorkspaceErrorCode`、`WorkspaceError`、`WorkspaceRegistryLike`、`WorkspacesOptions`、`CreateInput`、`defaultTitleOf`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/workspaces.feature 的锚点与源码导出一一对应
 

@@ -35,7 +35,7 @@ export interface BridgeOptions {
 export interface BridgeFace {
   readonly listHosts: () => Promise<unknown>
   readonly browse: (host: string, path?: string) => Promise<unknown>
-  readonly create: (input: { host: string; root: string }) => Promise<unknown>
+  readonly create: (input: { host: string; root: string; title?: string }) => Promise<unknown>
   /** The Host's binding table; the Session panel decides per session from it. */
   readonly bindings: (sessionId?: string) => Promise<unknown>
   /**
@@ -117,7 +117,11 @@ export function createHttpFace(options: BridgeOptions = {}): BridgeFace {
   return {
     listHosts: () => call('listHosts', {}),
     browse: (host, path) => call('browse', { host, ...(path === undefined ? {} : { path }) }),
-    create: (input) => call('create', { host: input.host, root: input.root }),
+    create: (input) => call('create', {
+      host: input.host,
+      root: input.root,
+      ...(input.title === undefined ? {} : { title: input.title }),
+    }),
     bindings: (sessionId) => call('bindings', sessionId === undefined ? {} : { sessionId }),
     read: (sessionId, path) => call('read', { sessionId, path }),
     write: (sessionId, path, text, version) => call('write', { sessionId, path, text, version }),
