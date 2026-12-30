@@ -1,63 +1,31 @@
 {
   "schemaVersion": 1,
   "plugin": "@drscrewdriver/dsh-remote-workspace",
-  "ranAt": "2026-12-21T15:56:35.300Z",
+  "ranAt": "2026-12-30T06:58:21.907Z",
   "cells": [
     {
-      "version": "0.3.0-alpha.1",
+      "version": "0.3.0-rc.5",
       "family": "modern",
       "steps": [
         {
           "name": "doctor",
           "ok": true,
-          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-alpha.1)"
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.5)"
         },
         {
           "name": "create",
           "ok": true,
-          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-alpha.1 -> ws-5dd9a99e-23f0-4efc-9d5d-83de6d422d4e; the second create returned the same id with created:false (true)"
+          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.5 -> ws-0a0cbe0b-4418-42a5-bdcd-daa7b56a9405; the second create returned the same id with created:false (true)"
         },
         {
           "name": "bind",
           "ok": true,
-          "detail": "the cell's own bindings.json parsed; workspace ws-5dd9a99e-23f0-4efc-9d5d-83de6d422d4e at /tmp/rw-matrix-0.3.0-alpha.1, placeholder marker present"
+          "detail": "the cell's own bindings.json parsed; workspace ws-0a0cbe0b-4418-42a5-bdcd-daa7b56a9405 at /tmp/rw-matrix-0.3.0-rc.5, placeholder marker present"
         },
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-alpha.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (40 chars, version 1797868594.5)"
-        },
-        {
-          "name": "write",
-          "ok": true,
-          "detail": "save through the adapter landed, and the far side now reads back the same text (38 chars)"
-        }
-      ],
-      "ok": true
-    },
-    {
-      "version": "0.3.0-rc.1",
-      "family": "modern",
-      "steps": [
-        {
-          "name": "doctor",
-          "ok": true,
-          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.1)"
-        },
-        {
-          "name": "create",
-          "ok": true,
-          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.1 -> ws-f99be39d-a973-4348-82cb-a3a4c5dd0ff3; the second create returned the same id with created:false (true)"
-        },
-        {
-          "name": "bind",
-          "ok": true,
-          "detail": "the cell's own bindings.json parsed; workspace ws-f99be39d-a973-4348-82cb-a3a4c5dd0ff3 at /tmp/rw-matrix-0.3.0-rc.1, placeholder marker present"
-        },
-        {
-          "name": "read",
-          "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797868595.1)"
+          "detail": "read /tmp/rw-matrix-0.3.0-rc.5/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1798613900.0)"
         },
         {
           "name": "write",
@@ -68,28 +36,28 @@
       "ok": true
     },
     {
-      "version": "0.3.0-rc.2",
+      "version": "0.4.0-rc.1",
       "family": "modern",
       "steps": [
         {
           "name": "doctor",
           "ok": true,
-          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.2)"
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.4.0-rc.1)"
         },
         {
           "name": "create",
           "ok": true,
-          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.2 -> ws-dca21b1d-dc41-4577-86d1-f1c22803351c; the second create returned the same id with created:false (true)"
+          "detail": "create wslremote:/tmp/rw-matrix-0.4.0-rc.1 -> ws-9bd7828c-b0a7-46c4-94d0-07eda67ce643; the second create returned the same id with created:false (true)"
         },
         {
           "name": "bind",
           "ok": true,
-          "detail": "the cell's own bindings.json parsed; workspace ws-dca21b1d-dc41-4577-86d1-f1c22803351c at /tmp/rw-matrix-0.3.0-rc.2, placeholder marker present"
+          "detail": "the cell's own bindings.json parsed; workspace ws-9bd7828c-b0a7-46c4-94d0-07eda67ce643 at /tmp/rw-matrix-0.4.0-rc.1, placeholder marker present"
         },
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797868595.6)"
+          "detail": "read /tmp/rw-matrix-0.4.0-rc.1/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1798613900.8)"
         },
         {
           "name": "write",
@@ -100,60 +68,28 @@
       "ok": true
     },
     {
-      "version": "0.3.0-rc.3",
+      "version": "0.4.0-rc.2",
       "family": "modern",
       "steps": [
         {
           "name": "doctor",
           "ok": true,
-          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.3)"
+          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.4.0-rc.2)"
         },
         {
           "name": "create",
           "ok": true,
-          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.3 -> ws-b85c9c8e-46c7-4cdd-b1a1-888ccdbb6af0; the second create returned the same id with created:false (true)"
+          "detail": "create wslremote:/tmp/rw-matrix-0.4.0-rc.2 -> ws-4dc7092a-851a-4ed3-8dae-6cef1afe84a7; the second create returned the same id with created:false (true)"
         },
         {
           "name": "bind",
           "ok": true,
-          "detail": "the cell's own bindings.json parsed; workspace ws-b85c9c8e-46c7-4cdd-b1a1-888ccdbb6af0 at /tmp/rw-matrix-0.3.0-rc.3, placeholder marker present"
+          "detail": "the cell's own bindings.json parsed; workspace ws-4dc7092a-851a-4ed3-8dae-6cef1afe84a7 at /tmp/rw-matrix-0.4.0-rc.2, placeholder marker present"
         },
         {
           "name": "read",
           "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.3/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797868596.1)"
-        },
-        {
-          "name": "write",
-          "ok": true,
-          "detail": "save through the adapter landed, and the far side now reads back the same text (35 chars)"
-        }
-      ],
-      "ok": true
-    },
-    {
-      "version": "0.3.0-rc.4",
-      "family": "modern",
-      "steps": [
-        {
-          "name": "doctor",
-          "ok": true,
-          "detail": "the plugin answered listHosts on the Host's own bridge (cell 0.3.0-rc.4)"
-        },
-        {
-          "name": "create",
-          "ok": true,
-          "detail": "create wslremote:/tmp/rw-matrix-0.3.0-rc.4 -> ws-4f75d627-2572-406d-8449-782541c9eeb3; the second create returned the same id with created:false (true)"
-        },
-        {
-          "name": "bind",
-          "ok": true,
-          "detail": "the cell's own bindings.json parsed; workspace ws-4f75d627-2572-406d-8449-782541c9eeb3 at /tmp/rw-matrix-0.3.0-rc.4, placeholder marker present"
-        },
-        {
-          "name": "read",
-          "ok": true,
-          "detail": "read /tmp/rw-matrix-0.3.0-rc.4/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1797868596.6)"
+          "detail": "read /tmp/rw-matrix-0.4.0-rc.2/.dsh-matrix-probe.txt through the plugin's own ssh adapter (37 chars, version 1798613901.5)"
         },
         {
           "name": "write",
@@ -165,10 +101,8 @@
     }
   ],
   "verified": [
-    "0.3.0-alpha.1",
-    "0.3.0-rc.1",
-    "0.3.0-rc.2",
-    "0.3.0-rc.3",
-    "0.3.0-rc.4"
+    "0.3.0-rc.5",
+    "0.4.0-rc.1",
+    "0.4.0-rc.2"
   ]
 }

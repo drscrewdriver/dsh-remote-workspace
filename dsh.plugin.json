@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-remote-workspace",
-  "version": "0.2.2",
+  "version": "0.2.3-rc.1",
   "main": "./lib/index.js",
   "description": "远程工作区：浏览远端主机目录、把远端目录添加为工作区（本地只放 marker）、会话按 cwd 自动绑定、远端文件读写。不镜像用户文件、不自动选主机、不替换内置文件树。",
   "engines": {

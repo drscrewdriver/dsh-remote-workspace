@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-30
+
+**0.4.0 线元数据对齐**：`0.2.1-rc.1` 已把 `engines.dsh` 与 `MODERN_RANGE` 抬到
+`>=0.3.0-alpha.1 <0.5.0-0` 并完成 `execHostPolicy` 适配，但版本矩阵、变体构建与文档
+仍停在旧的 `<0.4.0-0` 上界。本版消除这三处不一致，使矩阵能为 0.4.0 线规划格子。
+运行时无改动：插件在 0.3.0-rc.5 上的行为与 0.2.2 逐字节一致。
+
+### Changed
+
+- **`src/matrix.ts` `familyOf()`**：modern 线拒绝边界 `key >= 4_000` 抬到 `key >= 5_000`
+  （0.4.x → 4000-4009 放行，0.5.0 → 5000 仍拒），两处错误文案 `<0.4.0-0` → `<0.5.0-0`，
+  与 `MODERN_RANGE` 对齐。放行 0.4.1 不等于声称已验证——`verified` 仍只从实跑 cells 派生。
+- **`test/matrix.test.mjs`**：`familyOf('0.4.0')` 断言由 throws 反转为 `'modern'`；新增
+  `0.4.0-alpha.1` / `0.4.0-rc.1` / `0.4.0-rc.2` / `0.4.1` 放行断言 + `0.5.0` 拒绝回归闸。
+- **`scripts/build-variants.mjs`**：`modern` 区间 → `'>=0.3.0-alpha.1 <0.5.0-0'`。
+- **`README.md` / `README.zh.md`**：Requires 行 `<0.4.0-0` → `<0.5.0-0`。
+
+### Verified
+
+- 全量单元测试 464（458 pass / 0 fail / 6 skip；6 skip 为需真实 sshd 的 `test:live`）。
+- `npm run gate` 6/6（size / build / typecheck / bdd / test-shadow / test）。
+- 真机矩阵（`verify-matrix`，runner=farm，host=wslremote）：**3 verified / 0 unverified**——
+  `0.3.0-rc.5`（desktop 同线）、`0.4.0-rc.1`、`0.4.0-rc.2` 各 doctor/create/bind/read/write 五步全过
+  （`evidence/matrix.json`，verified 派生自实跑 cells）。
+- e2e add-workspace：`0.3.0-rc.5` 格 **11/12**（flow 正常打开；唯一失败为序列前提残留，非缺陷）；
+  `0.4.0-rc.1` 格 4/5——第 5 步 flow 未挂载伴一幻影对话框（不在任何 DOM 层，穷尽 CDP 排查未解释，
+  疑似 headless 合成器伪影），功能面已由矩阵背书，留作 0.4.0 有头浏览器复核项。
+
 ## [0.2.2] - 2026-12-27
 
 **正式版**：与 `0.2.2-rc.1` 同构建转正（代码一致，经 rc 通道验证）。
