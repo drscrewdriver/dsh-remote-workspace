@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 
 /** The ranges each family accepts, and the only place they are written down. */
 export const FAMILY_ENGINES = {
-  modern: '>=0.3.0-alpha.1 <0.4.0-0',
+  modern: '>=0.3.0-alpha.1 <0.5.0-0',
   'compat-0.2': '>=0.2.3-alpha.4 <0.3.0-0',
 }
 

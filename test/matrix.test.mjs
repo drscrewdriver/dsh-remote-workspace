@@ -37,10 +37,14 @@ function allPass(version, fail = []) {
 test('familyOf: modern, compat-0.2, and the two refusals', () => {
   assert.equal(familyOf('0.3.0-alpha.1'), 'modern')
   assert.equal(familyOf('0.3.0-rc.4'), 'modern')
+  assert.equal(familyOf('0.4.0-alpha.1'), 'modern')
+  assert.equal(familyOf('0.4.0-rc.1'), 'modern')
+  assert.equal(familyOf('0.4.0-rc.2'), 'modern')
+  assert.equal(familyOf('0.4.1'), 'modern')
   assert.equal(familyOf('0.2.3-alpha.4'), 'compat-0.2')
   assert.equal(familyOf('0.2.9'), 'compat-0.2')
   assert.throws(() => familyOf('0.2.2'), /no family covers 0\.2\.2/)
-  assert.throws(() => familyOf('0.4.0'), /past the modern line/)
+  assert.throws(() => familyOf('0.5.0'), /past the modern line/)
   assert.throws(() => familyOf('nope'), /not a host version/)
 })
 

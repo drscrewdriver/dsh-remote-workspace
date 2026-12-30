@@ -44,7 +44,7 @@
 dsh plugin add @drscrewdriver/dsh-remote-workspace
 ```
 
-要求 DSH `>=0.3.0-alpha.1 <0.4.0-0`。`compat-0.2` 变体（`npm run variant:build`，
+要求 DSH `>=0.3.0-alpha.1 <0.5.0-0`。`compat-0.2` 变体（`npm run variant:build`，
 范围 `>=0.2.3-alpha.4 <0.3.0-0`）由同一份源码构建，已在 `0.2.3-alpha.4` 上验证。
 
 ## 已知限制

@@ -59,11 +59,11 @@ export function familyOf(version: string): Family {
   }
   const [majorText, minorText, patchText] = version.split('-', 1)[0].split('.')
   const key = Number(majorText) * 1_000_000 + Number(minorText) * 1_000 + Number(patchText)
-  // The modern line stops short of 0.4: a host that far ahead is unmapped, not "modern".
-  if (key >= 4_000) throw new Error(`${version} is past the modern line (<0.4.0-0): this build does not claim it`)
+  // The modern line stops short of 0.5: a host that far ahead is unmapped, not "modern".
+  if (key >= 5_000) throw new Error(`${version} is past the modern line (<0.5.0-0): this build does not claim it`)
   if (key >= 3_000) return 'modern'
   if (key >= 2_003) return 'compat-0.2'
-  throw new Error(`no family covers ${version}: modern needs >=0.3.0-alpha.1 <0.4.0-0, compat-0.2 needs >=0.2.3-alpha.4 <0.3.0-0`)
+  throw new Error(`no family covers ${version}: modern needs >=0.3.0-alpha.1 <0.5.0-0, compat-0.2 needs >=0.2.3-alpha.4 <0.3.0-0`)
 }
 
 /** One row per version, in the order given. A duplicate is refused by name instead of quietly collapsing. */

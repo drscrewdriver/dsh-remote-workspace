@@ -55,7 +55,7 @@ remote side — without mirroring anything locally.
 dsh plugin add @drscrewdriver/dsh-remote-workspace
 ```
 
-Requires DSH `>=0.3.0-alpha.1 <0.4.0-0`. The `compat-0.2` variant
+Requires DSH `>=0.3.0-alpha.1 <0.5.0-0`. The `compat-0.2` variant
 (`npm run variant:build`, range `>=0.2.3-alpha.4 <0.3.0-0`) is built from the same
 tree and verified on `0.2.3-alpha.4`.
 
