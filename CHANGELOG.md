@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.4-rc.1] - 2026-12-30
+## [0.2.4] - 2026-12-30
+
+**正式版**：与 `0.2.4-rc.1` 同构建转正（代码一致，经 rc 通道验证：npm `rc`=0.2.4-rc.1 复核通过）。
 
 修复：在 Windows Host 上创建远程工作区成功后，对话框把**远端 POSIX 根**而不是本机占位路径交给宿主的
 目录流程，宿主 `workspace.create({ path })` 以 `workspace/invalid-path: Workspace path is not fully
