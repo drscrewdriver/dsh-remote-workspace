@@ -18,6 +18,20 @@
  */
 import { normalizeRemotePath } from './dir-model.ts'
 
+/**
+ * The local path the owner's directory flow adopts after a create: the placeholder
+ * this Host registered as a Workspace. The remote root is never that path — on a
+ * Windows Host a POSIX root such as `/data/proj` is not fully qualified, and the
+ * owner's `workspace.create({ path })` would refuse it (`workspace/invalid-path`).
+ * @param raw - the Host's create reply.
+ * @returns the placeholder path, or null when the reply carries none.
+ */
+export function placeholderPathOf(raw: unknown): string | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const placeholder = (raw as { placeholder?: unknown }).placeholder
+  return typeof placeholder === 'string' && placeholder.length > 0 ? placeholder : null
+}
+
 /** What the last create attempt is doing. `idle` renders no commit status at all. */
 export type CommitPhase = 'idle' | 'sending' | 'failed' | 'created'
 

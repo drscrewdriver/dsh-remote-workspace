@@ -21,7 +21,7 @@ import {
   openView,
   type FlowView,
 } from './flow-model.ts'
-import { COMMIT_IDLE, WorkspaceCommits, type CommitView } from './create-model.ts'
+import { COMMIT_IDLE, WorkspaceCommits, placeholderPathOf, type CommitView } from './create-model.ts'
 import {
   DEBOUNCE_MS,
   DIR_IDLE,
@@ -312,7 +312,11 @@ export function RemoteWorkspaceDirectoryFlow(props: DirectoryFlowOwnerProps & { 
       .then((raw) => {
         const settled = commits.current.settle(started.key, { ok: true, id: idOf(raw) })
         setCommit(settled.view)
-        if (settled.refresh) props.onPicked(settled.view.root)
+        // The owner adopts a LOCAL path: the placeholder this Host registered as a
+        // Workspace. Handing it the remote root fails on a Windows Host with
+        // `workspace/invalid-path` (a POSIX root is not fully qualified there).
+        const adopted = placeholderPathOf(raw)
+        if (settled.refresh && adopted !== null) props.onPicked(adopted)
       })
       .catch((error: unknown) => setCommit(commits.current.settle(started.key, { ok: false, message: messageOf(error) }).view))
   }

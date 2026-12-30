@@ -521,7 +521,16 @@ export function attachRemoteApi(ctx: Context, registry: SessionRegistry = create
           registry: (host.get?.('workspaceRegistry') ?? null) as WorkspaceRegistryLike | null,
         })
         const outcome = await workspaces.create(input)
-        return { id: outcome.binding.id, host: outcome.binding.host, root: outcome.binding.root, created: outcome.created }
+        return {
+          id: outcome.binding.id,
+          host: outcome.binding.host,
+          root: outcome.binding.root,
+          created: outcome.created,
+          // The path the owner's directory flow adopts: the local placeholder this
+          // Host registered as a Workspace, never the remote root (a POSIX root is
+          // not a fully qualified path on a Windows Host).
+          placeholder: outcome.binding.placeholder,
+        }
       },
     })
     if (handle === null) {

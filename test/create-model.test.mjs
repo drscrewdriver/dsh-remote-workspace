@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import {
   COMMIT_IDLE,
   WorkspaceCommits,
+  placeholderPathOf,
   workspaceKey,
 } from '../src/client/create-model.ts'
 
@@ -86,4 +87,17 @@ test('the component wires the commit model: button, phase attribute, one onPicke
   assert.match(source, /data-commit-phase/)
   assert.match(source, /create\?:\s*\(input/)
   assert.match(source, /props\.onPicked\(/)
+})
+
+test('the owner adopts the local placeholder path, never the remote root', () => {
+  // 0.2.3 on a Windows Host: the flow handed `workspace.create` the POSIX remote root,
+  // which the Host refused with workspace/invalid-path: "not fully qualified".
+  assert.equal(placeholderPathOf({ id: 'ws-1', placeholder: 'C:/dsh/remote-workspaces/ws-1/root' }), 'C:/dsh/remote-workspaces/ws-1/root')
+  assert.equal(placeholderPathOf({ id: 'ws-1', root: '/data/proj' }), null)
+  assert.equal(placeholderPathOf({ placeholder: '' }), null)
+  assert.equal(placeholderPathOf(null), null)
+  const source = readFileSync(new URL('../src/client/directory-flow.tsx', import.meta.url), 'utf8')
+  assert.match(source, /placeholderPathOf\(raw\)/)
+  assert.match(source, /props\.onPicked\(adopted\)/)
+  assert.doesNotMatch(source, /onPicked\(settled\.view\.root\)/)
 })

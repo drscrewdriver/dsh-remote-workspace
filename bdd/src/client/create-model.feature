@@ -1,11 +1,11 @@
 # @bdd-source: src/client/create-model.ts
+# @bdd-anchor: placeholderPathOf
 # @bdd-anchor: CommitPhase
 # @bdd-anchor: CommitView
 # @bdd-anchor: COMMIT_IDLE
 # @bdd-anchor: CommitStart
 # @bdd-anchor: CommitResult
-# @bdd-anchor: CommitSettlement
-# @bdd-hash: df088ed1c9b6
+# @bdd-hash: 32710ae3a69c
 
 Feature: client/create-model
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: client/create-model
 
   Scenario: 【现状】client/create-model 的导出面与锚点一致
     Given 源码文件 "src/client/create-model.ts" 存在于当前工作树
-    And 其导出面包含 `CommitPhase`、`CommitView`、`COMMIT_IDLE`、`CommitStart`、`CommitResult`、`CommitSettlement`
+    And 其导出面包含 `placeholderPathOf`、`CommitPhase`、`CommitView`、`COMMIT_IDLE`、`CommitStart`、`CommitResult`
     When 运行本仓门禁测试（含 test/bdd-shadow.test.mjs）
     Then 镜像 bdd/src/client/create-model.feature 的锚点与源码导出一一对应
 

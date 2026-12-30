@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4-rc.1] - 2026-12-30
+
+修复：在 Windows Host 上创建远程工作区成功后，对话框把**远端 POSIX 根**而不是本机占位路径交给宿主的
+目录流程，宿主 `workspace.create({ path })` 以 `workspace/invalid-path: Workspace path is not fully
+qualified: '/data/...'` 拒绝（desktop profile 0.2.3 实测）。
+
+### Fixed
+
+- **`src/index.ts` create 应答**：新增 `placeholder` 字段（该 Host 已注册为 Workspace 的本机占位目录
+  `$DSH_HOME/remote-workspaces/<id>/root`）。
+- **`src/client/create-model.ts`**：新增 `placeholderPathOf(raw)`——只认应答里非空的 `placeholder`，否则 null。
+- **`src/client/directory-flow.tsx`**：创建成功后 `props.onPicked` 改为传 `placeholderPathOf(raw)`，
+  不再传 `settled.view.root`（远端根）。宿主按占位路径 `resolveByPath` 命中已注册的 Workspace 并完成选中；
+  重试同 host+root 时插件返回既有绑定的占位路径，不再重复注册。
+- **`test/create-model.test.mjs`**：新增回归断言（helper 取值 + 源码不得再传 `settled.view.root`）。
+
+### Verified
+
+- `npm run gate` 6/6（size / build / typecheck / bdd / test-shadow / test）。
+
 ## [0.2.3] - 2026-12-30
 
 **正式版**：与 `0.2.3-rc.1` 同构建转正（代码一致，经 rc 通道验证：npm `rc`=0.2.3-rc.1 复核通过）。
