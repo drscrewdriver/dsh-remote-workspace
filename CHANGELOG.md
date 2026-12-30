@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.2.3] - 2026-12-30
 
+**正式版**：与 `0.2.3-rc.1` 同构建转正（代码一致，经 rc 通道验证：npm `rc`=0.2.3-rc.1 复核通过）。
+
 **0.4.0 线元数据对齐**：`0.2.1-rc.1` 已把 `engines.dsh` 与 `MODERN_RANGE` 抬到
 `>=0.3.0-alpha.1 <0.5.0-0` 并完成 `execHostPolicy` 适配，但版本矩阵、变体构建与文档
 仍停在旧的 `<0.4.0-0` 上界。本版消除这三处不一致，使矩阵能为 0.4.0 线规划格子。
