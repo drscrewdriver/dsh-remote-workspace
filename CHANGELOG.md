@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.5-rc.1] - 2026-12-30
+## [0.2.5] - 2026-12-30
+
+**正式版**：与 `0.2.5-rc.1` 同构建转正（代码一致，经 rc 通道验证：npm `rc`=0.2.5-rc.1 复核通过）。
 
 **修复：侧栏工作区名总是 "root"。** 侧栏标题来自 Host 的 workspace registry。插件创建
 工作区时没有传 title，Host 便用注册路径（本机占位目录 `…/<id>/root`）的最后一段作默认值——
