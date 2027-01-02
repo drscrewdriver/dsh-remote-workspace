@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.1 (2027-01-02)
+
+- **`dsh.dataDirs` 协议 v3 声明（strict 零警告）**：按统一数据目录协议声明 `state/remote-workspaces`, `remote-workspaces` 区域并补充凭据/日志类 `exclude`（见 package.json）；`dataDirsVersion` 升到 3。仅 manifest 元数据变更，无运行时行为改动。
+
 ## [0.3.0] - 2027-01-02
 
 **`dsh.dataDirs` protocol v2 declaration**: package.json declares two areas under `dshHome` — `dsh-remote-workspace-roots` (`path: "remote-workspaces"`, local placeholder roots) and `dsh-remote-workspace-state` (`path: "state/remote-workspaces"`, `bindings.json`) — both `role: "config"`, so backup/migration tools can discover the local placeholder and binding state. Static metadata only; no runtime dependency or storage change. `dsh-data-dirs validate` ok (v2, 2 areas, 0 error / 0 warning); typecheck, build and tests green.
